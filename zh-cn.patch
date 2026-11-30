@@ -1,0 +1,2813 @@
+From b0f42adece5da276163858e7f91cb68faead2c04 Mon Sep 17 00:00:00 2001
+From: Jiachen-Xiong <Jiachen-Xiong@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 13:54:31 +0800
+Subject: [PATCH] =?UTF-8?q?=E6=B1=89=E5=8C=96=20helix=20=E7=95=8C=E9=9D=A2?=
+ =?UTF-8?q?=EF=BC=9A=E8=8F=9C=E5=8D=95=E3=80=81=E5=91=BD=E4=BB=A4=E8=AF=B4?=
+ =?UTF-8?q?=E6=98=8E=E3=80=81=E6=A8=A1=E5=BC=8F=E5=90=8D=E4=B8=8E=E5=B8=B8?=
+ =?UTF-8?q?=E7=94=A8=E6=8F=90=E7=A4=BA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- space 菜单与 : 命令说明 305 条、typed 命令 doc 93 条、命令 flag 说明
+- 按键分组标题与模式标题（普通/插入/选择模式）
+- 状态栏：模式名 普通/插入/选择、选区/字符/缩进/寄存器指示、只读标记
+- 选择器、补全菜单类型标签、确认与状态栏常用消息
+- 新增 README.zh-CN.md 说明汉化范围与构建方法
+---
+ README.zh-CN.md                  |  34 ++
+ helix-term/src/application.rs    |  14 +-
+ helix-term/src/commands.rs       | 699 +++++++++++++++----------------
+ helix-term/src/commands/lsp.rs   |  26 +-
+ helix-term/src/commands/typed.rs | 290 +++++++------
+ helix-term/src/keymap/default.rs |  34 +-
+ helix-term/src/ui/completion.rs  |  56 +--
+ helix-term/src/ui/picker.rs      |   4 +-
+ helix-term/src/ui/statusline.rs  |  14 +-
+ helix-view/src/editor.rs         |   6 +-
+ 10 files changed, 598 insertions(+), 579 deletions(-)
+ create mode 100644 README.zh-CN.md
+
+diff --git a/README.zh-CN.md b/README.zh-CN.md
+new file mode 100644
+index 00000000..ca4dfd3b
+--- /dev/null
++++ b/README.zh-CN.md
+@@ -0,0 +1,34 @@
++# helix 汉化版
++
++基于 [helix](https://github.com/helix-editor/helix) **25.07.1**（上游 commit `a05c151b`）的界面汉化分支。
++helix 本身没有多语言机制，本分支直接把源码里的界面文案改为中文。
++
++## 已汉化
++
++- `space` 菜单（按键提示）与 `:` 命令补全的说明文字，共 305 条
++- `:` 命令的 doc 描述、命令 flag 说明（93 条）
++- 按键分组标题（跳转 / 匹配 / 窗口 / 视图 / 空格……）与模式标题（普通模式 / 插入模式 / 选择模式）
++- 状态栏模式名：`普通` / `插入` / `选择`
++- 选择器、补全菜单（文本 / 方法 / 函数 / 目录……）、只读标记 `[只读]`
++- 确认与状态栏常用消息（已保存、已复制、已加载 N 个文件、配置已刷新……）
++
++## 未汉化（有意保留）
++
++- 帮助文档 `book/`、`:tutor` 教程、`:help`
++- LSP / 底层错误原文与技术日志（便于搜索和排查）
++- 命令行参数帮助（`hx --help`）
++- 配置项名、主题名、语言名（必须保持英文才能被识别）
++
++## 构建
++
++仓库里 `rust-toolchain.toml` 锁定 1.82.0；若本机已有更新的 stable，可以覆盖：
++
++```sh
++RUSTUP_TOOLCHAIN=stable cargo build --release --bin hx
++cp target/release/hx ~/.local/bin/hx
++```
++
++## 说明
++
++- 没有引入 i18n 框架，文案直接写在中文字符串里；与上游同步时需要重做一遍替换。
++- 许可证沿用上游 MPL-2.0，见 [LICENSE](LICENSE)。
+diff --git a/helix-term/src/application.rs b/helix-term/src/application.rs
+index cf09aac0..87654275 100644
+--- a/helix-term/src/application.rs
++++ b/helix-term/src/application.rs
+@@ -152,7 +152,7 @@ pub fn new(args: Args, config: Config, lang_loader: syntax::Loader) -> Result<Se
+                     nr_of_files += 1;
+                     if file.is_dir() {
+                         return Err(anyhow::anyhow!(
+-                            "expected a path to file, but found a directory: {file:?}. (to open a directory pass it as first argument)"
++                            "期望文件路径但得到的是目录：{file:?}（要打开目录请把它作为第一个参数）"
+                         ));
+                     } else {
+                         // If the user passes in either `--vsplit` or
+@@ -201,11 +201,7 @@ pub fn new(args: Args, config: Config, lang_loader: syntax::Loader) -> Result<Se
+                 if nr_of_files == 0 {
+                     editor.new_file(Action::VerticalSplit);
+                 } else {
+-                    editor.set_status(format!(
+-                        "Loaded {} file{}.",
+-                        nr_of_files,
+-                        if nr_of_files == 1 { "" } else { "s" } // avoid "Loaded 1 files." grammo
+-                    ));
++                    editor.set_status(format!("已加载 {} 个文件", nr_of_files));
+                     // align the view to center after all files are loaded,
+                     // does not affect views without pos since it is at the top
+                     let (view, doc) = current!(editor);
+@@ -421,7 +417,7 @@ fn refresh_config(&mut self) {
+ 
+         match refresh_config() {
+             Ok(_) => {
+-                self.editor.set_status("Config refreshed");
++                self.editor.set_status("配置已刷新");
+             }
+             Err(err) => {
+                 self.editor.set_error(err.to_string());
+@@ -586,7 +582,7 @@ pub fn handle_document_write(&mut self, doc_save_event: DocumentSavedEventResult
+             .set_doc_path(doc_save_event.doc_id, &doc_save_event.path);
+         // TODO: fix being overwritten by lsp
+         self.editor.set_status(format!(
+-            "'{}' written, {}L {:.1}{}",
++            "'{}' 已写入，{} 行 {:.1}{}",
+             get_relative_path(&doc_save_event.path).to_string_lossy(),
+             lines,
+             sz,
+@@ -842,7 +838,7 @@ macro_rules! language_server {
+                         // do nothing
+                     }
+                     Notification::Exit => {
+-                        self.editor.set_status("Language server exited");
++                        self.editor.set_status("语言服务器已退出");
+ 
+                         // LSPs may produce diagnostics for files that haven't been opened in helix,
+                         // we need to clear those and remove the entries from the list if this leads to
+diff --git a/helix-term/src/commands.rs b/helix-term/src/commands.rs
+index 304dcd88..49741d2d 100644
+--- a/helix-term/src/commands.rs
++++ b/helix-term/src/commands.rs
+@@ -256,7 +256,7 @@ pub fn execute(&self, cx: &mut Context) {
+                         cx.editor.set_error(format!("{}", e));
+                     }
+                 } else {
+-                    cx.editor.set_error(format!("no such command: '{name}'"));
++                    cx.editor.set_error(format!("没有该命令：'{name}'"));
+                 }
+             }
+             Self::Static { fun, .. } => (fun)(cx),
+@@ -264,7 +264,7 @@ pub fn execute(&self, cx: &mut Context) {
+                 // Protect against recursive macros.
+                 if cx.editor.macro_replaying.contains(&'@') {
+                     cx.editor.set_error(
+-                        "Cannot execute macro because the [@] register is already playing a macro",
++                        "无法执行宏：[@] 寄存器正在回放宏",
+                     );
+                     return;
+                 }
+@@ -298,311 +298,311 @@ pub fn doc(&self) -> &str {
+ 
+     #[rustfmt::skip]
+     static_commands!(
+-        no_op, "Do nothing",
+-        move_char_left, "Move left",
+-        move_char_right, "Move right",
+-        move_line_up, "Move up",
+-        move_line_down, "Move down",
+-        move_visual_line_up, "Move up",
+-        move_visual_line_down, "Move down",
+-        extend_char_left, "Extend left",
+-        extend_char_right, "Extend right",
+-        extend_line_up, "Extend up",
+-        extend_line_down, "Extend down",
+-        extend_visual_line_up, "Extend up",
+-        extend_visual_line_down, "Extend down",
+-        copy_selection_on_next_line, "Copy selection on next line",
+-        copy_selection_on_prev_line, "Copy selection on previous line",
+-        move_next_word_start, "Move to start of next word",
+-        move_prev_word_start, "Move to start of previous word",
+-        move_next_word_end, "Move to end of next word",
+-        move_prev_word_end, "Move to end of previous word",
+-        move_next_long_word_start, "Move to start of next long word",
+-        move_prev_long_word_start, "Move to start of previous long word",
+-        move_next_long_word_end, "Move to end of next long word",
+-        move_prev_long_word_end, "Move to end of previous long word",
+-        move_next_sub_word_start, "Move to start of next sub word",
+-        move_prev_sub_word_start, "Move to start of previous sub word",
+-        move_next_sub_word_end, "Move to end of next sub word",
+-        move_prev_sub_word_end, "Move to end of previous sub word",
+-        move_parent_node_end, "Move to end of the parent node",
+-        move_parent_node_start, "Move to beginning of the parent node",
+-        extend_next_word_start, "Extend to start of next word",
+-        extend_prev_word_start, "Extend to start of previous word",
+-        extend_next_word_end, "Extend to end of next word",
+-        extend_prev_word_end, "Extend to end of previous word",
+-        extend_next_long_word_start, "Extend to start of next long word",
+-        extend_prev_long_word_start, "Extend to start of previous long word",
+-        extend_next_long_word_end, "Extend to end of next long word",
+-        extend_prev_long_word_end, "Extend to end of prev long word",
+-        extend_next_sub_word_start, "Extend to start of next sub word",
+-        extend_prev_sub_word_start, "Extend to start of previous sub word",
+-        extend_next_sub_word_end, "Extend to end of next sub word",
+-        extend_prev_sub_word_end, "Extend to end of prev sub word",
+-        extend_parent_node_end, "Extend to end of the parent node",
+-        extend_parent_node_start, "Extend to beginning of the parent node",
+-        find_till_char, "Move till next occurrence of char",
+-        find_next_char, "Move to next occurrence of char",
+-        extend_till_char, "Extend till next occurrence of char",
+-        extend_next_char, "Extend to next occurrence of char",
+-        till_prev_char, "Move till previous occurrence of char",
+-        find_prev_char, "Move to previous occurrence of char",
+-        extend_till_prev_char, "Extend till previous occurrence of char",
+-        extend_prev_char, "Extend to previous occurrence of char",
+-        repeat_last_motion, "Repeat last motion",
+-        replace, "Replace with new char",
+-        switch_case, "Switch (toggle) case",
+-        switch_to_uppercase, "Switch to uppercase",
+-        switch_to_lowercase, "Switch to lowercase",
+-        page_up, "Move page up",
+-        page_down, "Move page down",
+-        half_page_up, "Move half page up",
+-        half_page_down, "Move half page down",
+-        page_cursor_up, "Move page and cursor up",
+-        page_cursor_down, "Move page and cursor down",
+-        page_cursor_half_up, "Move page and cursor half up",
+-        page_cursor_half_down, "Move page and cursor half down",
+-        select_all, "Select whole document",
+-        select_regex, "Select all regex matches inside selections",
+-        split_selection, "Split selections on regex matches",
+-        split_selection_on_newline, "Split selection on newlines",
+-        merge_selections, "Merge selections",
+-        merge_consecutive_selections, "Merge consecutive selections",
+-        search, "Search for regex pattern",
+-        rsearch, "Reverse search for regex pattern",
+-        search_next, "Select next search match",
+-        search_prev, "Select previous search match",
+-        extend_search_next, "Add next search match to selection",
+-        extend_search_prev, "Add previous search match to selection",
+-        search_selection, "Use current selection as search pattern",
+-        search_selection_detect_word_boundaries, "Use current selection as the search pattern, automatically wrapping with `\\b` on word boundaries",
+-        make_search_word_bounded, "Modify current search to make it word bounded",
+-        global_search, "Global search in workspace folder",
+-        extend_line, "Select current line, if already selected, extend to another line based on the anchor",
+-        extend_line_below, "Select current line, if already selected, extend to next line",
+-        extend_line_above, "Select current line, if already selected, extend to previous line",
+-        select_line_above, "Select current line, if already selected, extend or shrink line above based on the anchor",
+-        select_line_below, "Select current line, if already selected, extend or shrink line below based on the anchor",
+-        extend_to_line_bounds, "Extend selection to line bounds",
+-        shrink_to_line_bounds, "Shrink selection to line bounds",
+-        delete_selection, "Delete selection",
+-        delete_selection_noyank, "Delete selection without yanking",
+-        change_selection, "Change selection",
+-        change_selection_noyank, "Change selection without yanking",
+-        collapse_selection, "Collapse selection into single cursor",
+-        flip_selections, "Flip selection cursor and anchor",
+-        ensure_selections_forward, "Ensure all selections face forward",
+-        insert_mode, "Insert before selection",
+-        append_mode, "Append after selection",
+-        command_mode, "Enter command mode",
+-        file_picker, "Open file picker",
+-        file_picker_in_current_buffer_directory, "Open file picker at current buffer's directory",
+-        file_picker_in_current_directory, "Open file picker at current working directory",
+-        file_explorer, "Open file explorer in workspace root",
+-        file_explorer_in_current_buffer_directory, "Open file explorer at current buffer's directory",
+-        file_explorer_in_current_directory, "Open file explorer at current working directory",
+-        code_action, "Perform code action",
+-        buffer_picker, "Open buffer picker",
+-        jumplist_picker, "Open jumplist picker",
+-        symbol_picker, "Open symbol picker",
+-        changed_file_picker, "Open changed file picker",
+-        select_references_to_symbol_under_cursor, "Select symbol references",
+-        workspace_symbol_picker, "Open workspace symbol picker",
+-        diagnostics_picker, "Open diagnostic picker",
+-        workspace_diagnostics_picker, "Open workspace diagnostic picker",
+-        last_picker, "Open last picker",
+-        insert_at_line_start, "Insert at start of line",
+-        insert_at_line_end, "Insert at end of line",
+-        open_below, "Open new line below selection",
+-        open_above, "Open new line above selection",
+-        normal_mode, "Enter normal mode",
+-        select_mode, "Enter selection extend mode",
+-        exit_select_mode, "Exit selection mode",
+-        goto_definition, "Goto definition",
+-        goto_declaration, "Goto declaration",
+-        add_newline_above, "Add newline above",
+-        add_newline_below, "Add newline below",
+-        goto_type_definition, "Goto type definition",
+-        goto_implementation, "Goto implementation",
+-        goto_file_start, "Goto line number <n> else file start",
+-        goto_file_end, "Goto file end",
+-        extend_to_file_start, "Extend to line number<n> else file start",
+-        extend_to_file_end, "Extend to file end",
+-        goto_file, "Goto files/URLs in selections",
+-        goto_file_hsplit, "Goto files in selections (hsplit)",
+-        goto_file_vsplit, "Goto files in selections (vsplit)",
+-        goto_reference, "Goto references",
+-        goto_window_top, "Goto window top",
+-        goto_window_center, "Goto window center",
+-        goto_window_bottom, "Goto window bottom",
+-        goto_last_accessed_file, "Goto last accessed file",
+-        goto_last_modified_file, "Goto last modified file",
+-        goto_last_modification, "Goto last modification",
+-        goto_line, "Goto line",
+-        goto_last_line, "Goto last line",
+-        extend_to_last_line, "Extend to last line",
+-        goto_first_diag, "Goto first diagnostic",
+-        goto_last_diag, "Goto last diagnostic",
+-        goto_next_diag, "Goto next diagnostic",
+-        goto_prev_diag, "Goto previous diagnostic",
+-        goto_next_change, "Goto next change",
+-        goto_prev_change, "Goto previous change",
+-        goto_first_change, "Goto first change",
+-        goto_last_change, "Goto last change",
+-        goto_line_start, "Goto line start",
+-        goto_line_end, "Goto line end",
+-        goto_column, "Goto column",
+-        extend_to_column, "Extend to column",
+-        goto_next_buffer, "Goto next buffer",
+-        goto_previous_buffer, "Goto previous buffer",
+-        goto_line_end_newline, "Goto newline at line end",
+-        goto_first_nonwhitespace, "Goto first non-blank in line",
+-        trim_selections, "Trim whitespace from selections",
+-        extend_to_line_start, "Extend to line start",
+-        extend_to_first_nonwhitespace, "Extend to first non-blank in line",
+-        extend_to_line_end, "Extend to line end",
+-        extend_to_line_end_newline, "Extend to line end",
+-        signature_help, "Show signature help",
+-        smart_tab, "Insert tab if all cursors have all whitespace to their left; otherwise, run a separate command.",
+-        insert_tab, "Insert tab char",
+-        insert_newline, "Insert newline char",
+-        delete_char_backward, "Delete previous char",
+-        delete_char_forward, "Delete next char",
+-        delete_word_backward, "Delete previous word",
+-        delete_word_forward, "Delete next word",
+-        kill_to_line_start, "Delete till start of line",
+-        kill_to_line_end, "Delete till end of line",
+-        undo, "Undo change",
+-        redo, "Redo change",
+-        earlier, "Move backward in history",
+-        later, "Move forward in history",
+-        commit_undo_checkpoint, "Commit changes to new checkpoint",
+-        yank, "Yank selection",
+-        yank_to_clipboard, "Yank selections to clipboard",
+-        yank_to_primary_clipboard, "Yank selections to primary clipboard",
+-        yank_joined, "Join and yank selections",
+-        yank_joined_to_clipboard, "Join and yank selections to clipboard",
+-        yank_main_selection_to_clipboard, "Yank main selection to clipboard",
+-        yank_joined_to_primary_clipboard, "Join and yank selections to primary clipboard",
+-        yank_main_selection_to_primary_clipboard, "Yank main selection to primary clipboard",
+-        replace_with_yanked, "Replace with yanked text",
+-        replace_selections_with_clipboard, "Replace selections by clipboard content",
+-        replace_selections_with_primary_clipboard, "Replace selections by primary clipboard",
+-        paste_after, "Paste after selection",
+-        paste_before, "Paste before selection",
+-        paste_clipboard_after, "Paste clipboard after selections",
+-        paste_clipboard_before, "Paste clipboard before selections",
+-        paste_primary_clipboard_after, "Paste primary clipboard after selections",
+-        paste_primary_clipboard_before, "Paste primary clipboard before selections",
+-        indent, "Indent selection",
+-        unindent, "Unindent selection",
+-        format_selections, "Format selection",
+-        join_selections, "Join lines inside selection",
+-        join_selections_space, "Join lines inside selection and select spaces",
+-        keep_selections, "Keep selections matching regex",
+-        remove_selections, "Remove selections matching regex",
+-        align_selections, "Align selections in column",
+-        keep_primary_selection, "Keep primary selection",
+-        remove_primary_selection, "Remove primary selection",
+-        completion, "Invoke completion popup",
+-        hover, "Show docs for item under cursor",
+-        toggle_comments, "Comment/uncomment selections",
+-        toggle_line_comments, "Line comment/uncomment selections",
+-        toggle_block_comments, "Block comment/uncomment selections",
+-        rotate_selections_forward, "Rotate selections forward",
+-        rotate_selections_backward, "Rotate selections backward",
+-        rotate_selection_contents_forward, "Rotate selection contents forward",
+-        rotate_selection_contents_backward, "Rotate selections contents backward",
+-        reverse_selection_contents, "Reverse selections contents",
+-        expand_selection, "Expand selection to parent syntax node",
+-        shrink_selection, "Shrink selection to previously expanded syntax node",
+-        select_next_sibling, "Select next sibling in the syntax tree",
+-        select_prev_sibling, "Select previous sibling the in syntax tree",
+-        select_all_siblings, "Select all siblings of the current node",
+-        select_all_children, "Select all children of the current node",
+-        jump_forward, "Jump forward on jumplist",
+-        jump_backward, "Jump backward on jumplist",
+-        save_selection, "Save current selection to jumplist",
+-        jump_view_right, "Jump to right split",
+-        jump_view_left, "Jump to left split",
+-        jump_view_up, "Jump to split above",
+-        jump_view_down, "Jump to split below",
+-        swap_view_right, "Swap with right split",
+-        swap_view_left, "Swap with left split",
+-        swap_view_up, "Swap with split above",
+-        swap_view_down, "Swap with split below",
+-        transpose_view, "Transpose splits",
+-        rotate_view, "Goto next window",
+-        rotate_view_reverse, "Goto previous window",
+-        hsplit, "Horizontal bottom split",
+-        hsplit_new, "Horizontal bottom split scratch buffer",
+-        vsplit, "Vertical right split",
+-        vsplit_new, "Vertical right split scratch buffer",
+-        wclose, "Close window",
+-        wonly, "Close windows except current",
+-        select_register, "Select register",
+-        insert_register, "Insert register",
+-        copy_between_registers, "Copy between two registers",
+-        align_view_middle, "Align view middle",
+-        align_view_top, "Align view top",
+-        align_view_center, "Align view center",
+-        align_view_bottom, "Align view bottom",
+-        scroll_up, "Scroll view up",
+-        scroll_down, "Scroll view down",
+-        match_brackets, "Goto matching bracket",
+-        surround_add, "Surround add",
+-        surround_replace, "Surround replace",
+-        surround_delete, "Surround delete",
+-        select_textobject_around, "Select around object",
+-        select_textobject_inner, "Select inside object",
+-        goto_next_function, "Goto next function",
+-        goto_prev_function, "Goto previous function",
+-        goto_next_class, "Goto next type definition",
+-        goto_prev_class, "Goto previous type definition",
+-        goto_next_parameter, "Goto next parameter",
+-        goto_prev_parameter, "Goto previous parameter",
+-        goto_next_comment, "Goto next comment",
+-        goto_prev_comment, "Goto previous comment",
+-        goto_next_test, "Goto next test",
+-        goto_prev_test, "Goto previous test",
+-        goto_next_entry, "Goto next pairing",
+-        goto_prev_entry, "Goto previous pairing",
+-        goto_next_paragraph, "Goto next paragraph",
+-        goto_prev_paragraph, "Goto previous paragraph",
+-        dap_launch, "Launch debug target",
+-        dap_restart, "Restart debugging session",
+-        dap_toggle_breakpoint, "Toggle breakpoint",
+-        dap_continue, "Continue program execution",
+-        dap_pause, "Pause program execution",
+-        dap_step_in, "Step in",
+-        dap_step_out, "Step out",
+-        dap_next, "Step to next",
+-        dap_variables, "List variables",
+-        dap_terminate, "End debug session",
+-        dap_edit_condition, "Edit breakpoint condition on current line",
+-        dap_edit_log, "Edit breakpoint log message on current line",
+-        dap_switch_thread, "Switch current thread",
+-        dap_switch_stack_frame, "Switch stack frame",
+-        dap_enable_exceptions, "Enable exception breakpoints",
+-        dap_disable_exceptions, "Disable exception breakpoints",
+-        shell_pipe, "Pipe selections through shell command",
+-        shell_pipe_to, "Pipe selections into shell command ignoring output",
+-        shell_insert_output, "Insert shell command output before selections",
+-        shell_append_output, "Append shell command output after selections",
+-        shell_keep_pipe, "Filter selections with shell predicate",
+-        suspend, "Suspend and return to shell",
+-        rename_symbol, "Rename symbol",
+-        increment, "Increment item under cursor",
+-        decrement, "Decrement item under cursor",
+-        record_macro, "Record macro",
+-        replay_macro, "Replay macro",
+-        command_palette, "Open command palette",
+-        goto_word, "Jump to a two-character label",
+-        extend_to_word, "Extend to a two-character label",
+-        goto_next_tabstop, "Goto next snippet placeholder",
+-        goto_prev_tabstop, "Goto next snippet placeholder",
+-        rotate_selections_first, "Make the first selection your primary one",
+-        rotate_selections_last, "Make the last selection your primary one",
++        no_op, "空操作",
++        move_char_left, "左移",
++        move_char_right, "右移",
++        move_line_up, "上移",
++        move_line_down, "下移",
++        move_visual_line_up, "上移",
++        move_visual_line_down, "下移",
++        extend_char_left, "向左扩选",
++        extend_char_right, "向右扩选",
++        extend_line_up, "向上扩选",
++        extend_line_down, "向下扩选",
++        extend_visual_line_up, "向上扩选",
++        extend_visual_line_down, "向下扩选",
++        copy_selection_on_next_line, "在下一行复制选区",
++        copy_selection_on_prev_line, "在上一行复制选区",
++        move_next_word_start, "移到下一单词开头",
++        move_prev_word_start, "移到上一单词开头",
++        move_next_word_end, "移到下一单词结尾",
++        move_prev_word_end, "移到上一单词结尾",
++        move_next_long_word_start, "移到下一长单词开头",
++        move_prev_long_word_start, "移到上一长单词开头",
++        move_next_long_word_end, "移到下一长单词结尾",
++        move_prev_long_word_end, "移到上一长单词结尾",
++        move_next_sub_word_start, "移到下一子词开头",
++        move_prev_sub_word_start, "移到上一子词开头",
++        move_next_sub_word_end, "移到下一子词结尾",
++        move_prev_sub_word_end, "移到上一子词结尾",
++        move_parent_node_end, "移到父节点结尾",
++        move_parent_node_start, "移到父节点开头",
++        extend_next_word_start, "扩选到下一单词开头",
++        extend_prev_word_start, "扩选到上一单词开头",
++        extend_next_word_end, "扩选到下一单词结尾",
++        extend_prev_word_end, "扩选到上一单词结尾",
++        extend_next_long_word_start, "扩选到下一长单词开头",
++        extend_prev_long_word_start, "扩选到上一长单词开头",
++        extend_next_long_word_end, "扩选到下一长单词结尾",
++        extend_prev_long_word_end, "扩选到上一长单词结尾",
++        extend_next_sub_word_start, "扩选到下一子词开头",
++        extend_prev_sub_word_start, "扩选到上一子词开头",
++        extend_next_sub_word_end, "扩选到下一子词结尾",
++        extend_prev_sub_word_end, "扩选到上一子词结尾",
++        extend_parent_node_end, "扩选到父节点结尾",
++        extend_parent_node_start, "扩选到父节点开头",
++        find_till_char, "移至下一字符前",
++        find_next_char, "移至下一字符上",
++        extend_till_char, "扩选到下一字符前",
++        extend_next_char, "扩选到下一字符上",
++        till_prev_char, "移至上一字符后",
++        find_prev_char, "移至上一字符上",
++        extend_till_prev_char, "扩选到上一字符后",
++        extend_prev_char, "扩选到上一字符上",
++        repeat_last_motion, "重复上次移动",
++        replace, "替换为单字符",
++        switch_case, "切换大小写",
++        switch_to_uppercase, "转为大写",
++        switch_to_lowercase, "转为小写",
++        page_up, "上翻页",
++        page_down, "下翻页",
++        half_page_up, "上翻半页",
++        half_page_down, "下翻半页",
++        page_cursor_up, "上翻页并移光标",
++        page_cursor_down, "下翻页并移光标",
++        page_cursor_half_up, "上翻半页并移光标",
++        page_cursor_half_down, "下翻半页并移光标",
++        select_all, "全选文档",
++        select_regex, "选中所有正则匹配",
++        split_selection, "按正则拆分选区",
++        split_selection_on_newline, "按换行拆分选区",
++        merge_selections, "合并选区",
++        merge_consecutive_selections, "合并相邻选区",
++        search, "正则搜索",
++        rsearch, "反向正则搜索",
++        search_next, "选中下一个匹配",
++        search_prev, "选中上一个匹配",
++        extend_search_next, "将下一匹配加入选区",
++        extend_search_prev, "将上一匹配加入选区",
++        search_selection, "用当前选区作搜索词",
++        search_selection_detect_word_boundaries, "用当前选区作搜索词，自动加词边界",
++        make_search_word_bounded, "给当前搜索加词边界",
++        global_search, "在工作区全局搜索",
++        extend_line, "选中当前行，已选中则按锚点扩行",
++        extend_line_below, "选中当前行，已选中则扩到下一行",
++        extend_line_above, "选中当前行，已选中则扩到上一行",
++        select_line_above, "选中当前行，已选中则按锚点增减上一行",
++        select_line_below, "选中当前行，已选中则按锚点增减下一行",
++        extend_to_line_bounds, "扩选到行边界",
++        shrink_to_line_bounds, "缩到行边界",
++        delete_selection, "删除选区",
++        delete_selection_noyank, "删除选区（不进寄存器）",
++        change_selection, "修改选区",
++        change_selection_noyank, "修改选区（不进寄存器）",
++        collapse_selection, "收起选区为单光标",
++        flip_selections, "翻转选区锚点",
++        ensure_selections_forward, "让所有选区正向",
++        insert_mode, "在选区前插入",
++        append_mode, "在选区后追加",
++        command_mode, "进入命令模式",
++        file_picker, "打开文件选择器",
++        file_picker_in_current_buffer_directory, "在缓冲区目录打开文件选择器",
++        file_picker_in_current_directory, "在当前目录打开文件选择器",
++        file_explorer, "在工作区根目录打开文件树",
++        file_explorer_in_current_buffer_directory, "在缓冲区目录打开文件树",
++        file_explorer_in_current_directory, "在当前目录打开文件树",
++        code_action, "执行代码操作",
++        buffer_picker, "打开缓冲区选择器",
++        jumplist_picker, "打开跳转列表",
++        symbol_picker, "打开符号选择器",
++        changed_file_picker, "打开变更文件选择器",
++        select_references_to_symbol_under_cursor, "选中符号的所有引用",
++        workspace_symbol_picker, "打开工作区符号选择器",
++        diagnostics_picker, "打开诊断选择器",
++        workspace_diagnostics_picker, "打开工作区诊断选择器",
++        last_picker, "重新打开选择器",
++        insert_at_line_start, "在行首插入",
++        insert_at_line_end, "在行尾插入",
++        open_below, "在下方新开一行",
++        open_above, "在上方新开一行",
++        normal_mode, "进入普通模式",
++        select_mode, "进入扩展选择模式",
++        exit_select_mode, "退出选择模式",
++        goto_definition, "跳转到定义",
++        goto_declaration, "跳转到声明",
++        add_newline_above, "在上方加空行",
++        add_newline_below, "在下方加空行",
++        goto_type_definition, "跳转到类型定义",
++        goto_implementation, "跳转到实现",
++        goto_file_start, "跳到第 n 行，否则文件开头",
++        goto_file_end, "跳到文件结尾",
++        extend_to_file_start, "扩选到第 n 行，否则文件开头",
++        extend_to_file_end, "扩选到文件结尾",
++        goto_file, "打开选区中的文件或 URL",
++        goto_file_hsplit, "水平分屏打开选区文件",
++        goto_file_vsplit, "垂直分屏打开选区文件",
++        goto_reference, "跳转到引用",
++        goto_window_top, "跳到窗口顶部",
++        goto_window_center, "跳到窗口中部",
++        goto_window_bottom, "跳到窗口底部",
++        goto_last_accessed_file, "跳到上次访问的文件",
++        goto_last_modified_file, "跳到上次修改的文件",
++        goto_last_modification, "跳到上次修改处",
++        goto_line, "跳到指定行",
++        goto_last_line, "跳到末行",
++        extend_to_last_line, "扩选到末行",
++        goto_first_diag, "跳到第一个诊断",
++        goto_last_diag, "跳到最后一个诊断",
++        goto_next_diag, "跳到下一个诊断",
++        goto_prev_diag, "跳到上一个诊断",
++        goto_next_change, "跳到下一个变更",
++        goto_prev_change, "跳到上一个变更",
++        goto_first_change, "跳到第一个变更",
++        goto_last_change, "跳到最后一个变更",
++        goto_line_start, "跳到行首",
++        goto_line_end, "跳到行尾",
++        goto_column, "跳到指定列",
++        extend_to_column, "扩选到指定列",
++        goto_next_buffer, "跳到下一个缓冲区",
++        goto_previous_buffer, "跳到上一个缓冲区",
++        goto_line_end_newline, "跳到行尾换行符",
++        goto_first_nonwhitespace, "跳到行内首个非空白",
++        trim_selections, "去掉选区首尾空白",
++        extend_to_line_start, "扩选到行首",
++        extend_to_first_nonwhitespace, "扩选到首个非空白",
++        extend_to_line_end, "扩选到行尾",
++        extend_to_line_end_newline, "扩选到行尾（含换行）",
++        signature_help, "显示函数签名帮助",
++        smart_tab, "左侧全空白则插入 tab，否则走另一命令",
++        insert_tab, "插入制表符",
++        insert_newline, "插入换行",
++        delete_char_backward, "删除前一个字符",
++        delete_char_forward, "删除下一个字符",
++        delete_word_backward, "删除前一个单词",
++        delete_word_forward, "删除下一个单词",
++        kill_to_line_start, "删除到行首",
++        kill_to_line_end, "删除到行尾",
++        undo, "撤销",
++        redo, "重做",
++        earlier, "历史后退",
++        later, "历史前进",
++        commit_undo_checkpoint, "将修改存为新检查点",
++        yank, "复制选区",
++        yank_to_clipboard, "复制到系统剪贴板",
++        yank_to_primary_clipboard, "复制到主剪贴板",
++        yank_joined, "合并选区并复制",
++        yank_joined_to_clipboard, "合并选区并复制到剪贴板",
++        yank_main_selection_to_clipboard, "主选区复制到剪贴板",
++        yank_joined_to_primary_clipboard, "合并选区并复制到主剪贴板",
++        yank_main_selection_to_primary_clipboard, "主选区复制到主剪贴板",
++        replace_with_yanked, "用已复制文本替换",
++        replace_selections_with_clipboard, "用剪贴板内容替换选区",
++        replace_selections_with_primary_clipboard, "用主剪贴板内容替换选区",
++        paste_after, "在选区后粘贴",
++        paste_before, "在选区前粘贴",
++        paste_clipboard_after, "在选区后粘贴剪贴板",
++        paste_clipboard_before, "在选区前粘贴剪贴板",
++        paste_primary_clipboard_after, "在选区后粘贴主剪贴板",
++        paste_primary_clipboard_before, "在选区前粘贴主剪贴板",
++        indent, "缩进选区",
++        unindent, "反缩进选区",
++        format_selections, "格式化选区",
++        join_selections, "合并选区内的行",
++        join_selections_space, "合并选区内的行并选中空格",
++        keep_selections, "保留匹配正则的选区",
++        remove_selections, "移除匹配正则的选区",
++        align_selections, "按列对齐选区",
++        keep_primary_selection, "只保留主选区",
++        remove_primary_selection, "移除主选区",
++        completion, "打开补全菜单",
++        hover, "显示光标处文档",
++        toggle_comments, "切换注释",
++        toggle_line_comments, "切换行注释",
++        toggle_block_comments, "切换块注释",
++        rotate_selections_forward, "选区轮转（前）",
++        rotate_selections_backward, "选区轮转（后）",
++        rotate_selection_contents_forward, "轮转选区内容（前）",
++        rotate_selection_contents_backward, "轮转选区内容（后）",
++        reverse_selection_contents, "反转选区内容",
++        expand_selection, "扩选到父语法节点",
++        shrink_selection, "缩回到上一语法节点",
++        select_next_sibling, "选中下一个兄弟节点",
++        select_prev_sibling, "选中上一个兄弟节点",
++        select_all_siblings, "选中所有兄弟节点",
++        select_all_children, "选中所有子节点",
++        jump_forward, "跳转列表前进",
++        jump_backward, "跳转列表后退",
++        save_selection, "当前选区存入跳转列表",
++        jump_view_right, "跳到右侧分屏",
++        jump_view_left, "跳到左侧分屏",
++        jump_view_up, "跳到上方分屏",
++        jump_view_down, "跳到下方分屏",
++        swap_view_right, "与右侧分屏交换",
++        swap_view_left, "与左侧分屏交换",
++        swap_view_up, "与上方分屏交换",
++        swap_view_down, "与下方分屏交换",
++        transpose_view, "互换分屏布局",
++        rotate_view, "跳到下一个窗口",
++        rotate_view_reverse, "跳到上一个窗口",
++        hsplit, "向下水平分屏",
++        hsplit_new, "向下水平分屏（新缓冲区）",
++        vsplit, "向右垂直分屏",
++        vsplit_new, "向右垂直分屏（新缓冲区）",
++        wclose, "关闭窗口",
++        wonly, "只保留当前窗口",
++        select_register, "选择寄存器",
++        insert_register, "插入寄存器内容",
++        copy_between_registers, "在寄存器间复制",
++        align_view_middle, "视图居中",
++        align_view_top, "视图靠上",
++        align_view_center, "视图居中",
++        align_view_bottom, "视图靠下",
++        scroll_up, "向上滚动",
++        scroll_down, "向下滚动",
++        match_brackets, "跳到匹配括号",
++        surround_add, "加环绕符",
++        surround_replace, "换环绕符",
++        surround_delete, "删环绕符",
++        select_textobject_around, "选中外围文本对象",
++        select_textobject_inner, "选中内部文本对象",
++        goto_next_function, "跳到下一个函数",
++        goto_prev_function, "跳到上一个函数",
++        goto_next_class, "跳到下一个类型定义",
++        goto_prev_class, "跳到上一个类型定义",
++        goto_next_parameter, "跳到下一个参数",
++        goto_prev_parameter, "跳到上一个参数",
++        goto_next_comment, "跳到下一条注释",
++        goto_prev_comment, "跳到上一条注释",
++        goto_next_test, "跳到下一个测试",
++        goto_prev_test, "跳到上一个测试",
++        goto_next_entry, "跳到下一个配对项",
++        goto_prev_entry, "跳到上一个配对项",
++        goto_next_paragraph, "跳到下一段",
++        goto_prev_paragraph, "跳到上一段",
++        dap_launch, "启动调试目标",
++        dap_restart, "重启调试会话",
++        dap_toggle_breakpoint, "切换断点",
++        dap_continue, "继续执行",
++        dap_pause, "暂停执行",
++        dap_step_in, "单步进入",
++        dap_step_out, "单步跳出",
++        dap_next, "单步跳过",
++        dap_variables, "查看变量列表",
++        dap_terminate, "结束调试会话",
++        dap_edit_condition, "编辑当前行断点条件",
++        dap_edit_log, "编辑当前行断点日志",
++        dap_switch_thread, "切换线程",
++        dap_switch_stack_frame, "切换栈帧",
++        dap_enable_exceptions, "启用异常断点",
++        dap_disable_exceptions, "禁用异常断点",
++        shell_pipe, "用 shell 命令处理选区",
++        shell_pipe_to, "选区送入 shell 命令（不要输出）",
++        shell_insert_output, "在选区前插入命令输出",
++        shell_append_output, "在选区后追加命令输出",
++        shell_keep_pipe, "用 shell 条件过滤选区",
++        suspend, "挂起并回到 shell",
++        rename_symbol, "重命名符号",
++        increment, "光标处数值加一",
++        decrement, "光标处数值减一",
++        record_macro, "录制宏",
++        replay_macro, "回放宏",
++        command_palette, "打开命令面板",
++        goto_word, "跳到双字符标签",
++        extend_to_word, "扩选到双字符标签",
++        goto_next_tabstop, "跳到下一个片段占位符",
++        goto_prev_tabstop, "跳到上一个片段占位符",
++        rotate_selections_first, "将第一个选区设为主选区",
++        rotate_selections_last, "将最后一个选区设为主选区",
+     );
+ }
+ 
+@@ -1065,7 +1065,7 @@ fn align_selections(cx: &mut Context) {
+ 
+         if coords.row != anchor_coords.row {
+             cx.editor
+-                .set_error("align cannot work with multi line selections");
++                .set_error("多行选区无法对齐");
+             return;
+         }
+ 
+@@ -1367,7 +1367,7 @@ fn goto_file_impl(cx: &mut Context, action: Action) {
+             let picker = ui::file_picker(cx.editor, path.into());
+             cx.push_layer(Box::new(overlaid(picker)));
+         } else if let Err(e) = cx.editor.open(path, action) {
+-            cx.editor.set_error(format!("Open file failed: {:?}", e));
++            cx.editor.set_error(format!("打开文件失败：{:?}", e));
+         }
+     }
+ }
+@@ -1404,7 +1404,7 @@ fn open_url(cx: &mut Context, url: Url, action: Action) {
+                 let picker = ui::file_picker(cx.editor, path.into());
+                 cx.push_layer(Box::new(overlaid(picker)));
+             } else if let Err(e) = cx.editor.open(path, action) {
+-                cx.editor.set_error(format!("Open file failed: {:?}", e));
++                cx.editor.set_error(format!("打开文件失败：{:?}", e));
+             }
+         }
+     }
+@@ -2085,7 +2085,7 @@ fn select_regex(cx: &mut Context) {
+             {
+                 doc.set_selection(view.id, selection);
+             } else {
+-                cx.editor.set_error("nothing selected");
++                cx.editor.set_error("未选中内容");
+             }
+         },
+     );
+@@ -2178,9 +2178,9 @@ fn search_impl(
+         }
+         if show_warnings {
+             if wrap_around && mat.is_some() {
+-                editor.set_status("Wrapped around document");
++                editor.set_status("已从文档开头继续搜索");
+             } else {
+-                editor.set_error("No more matches");
++                editor.set_error("没有更多匹配");
+             }
+         }
+     }
+@@ -2508,7 +2508,7 @@ struct GlobalSearchConfig {
+ 
+         let search_root = helix_stdx::env::current_working_dir();
+         if !search_root.exists() {
+-            return async { Err(anyhow::anyhow!("Current working directory does not exist")) }
++            return async { Err(anyhow::anyhow!("当前工作目录不存在")) }
+                 .boxed();
+         }
+ 
+@@ -2636,7 +2636,7 @@ struct GlobalSearchConfig {
+                 Ok(id) => doc_mut!(cx.editor, &id),
+                 Err(e) => {
+                     cx.editor
+-                        .set_error(format!("Failed to open file '{}': {}", path.display(), e));
++                        .set_error(format!("打开文件 '{}' 失败：{}", path.display(), e));
+                     return;
+                 }
+             };
+@@ -3049,7 +3049,7 @@ fn append_mode(cx: &mut Context) {
+ fn file_picker(cx: &mut Context) {
+     let root = find_workspace().0;
+     if !root.exists() {
+-        cx.editor.set_error("Workspace directory does not exist");
++        cx.editor.set_error("工作区目录不存在");
+         return;
+     }
+     let picker = ui::file_picker(cx.editor, root);
+@@ -3064,7 +3064,7 @@ fn file_picker_in_current_buffer_directory(cx: &mut Context) {
+     let path = match doc_dir {
+         Some(path) => path,
+         None => {
+-            cx.editor.set_error("current buffer has no path or parent");
++            cx.editor.set_error("当前缓冲区没有路径或父目录");
+             return;
+         }
+     };
+@@ -3077,7 +3077,7 @@ fn file_picker_in_current_directory(cx: &mut Context) {
+     let cwd = helix_stdx::env::current_working_dir();
+     if !cwd.exists() {
+         cx.editor
+-            .set_error("Current working directory does not exist");
++            .set_error("当前工作目录不存在");
+         return;
+     }
+     let picker = ui::file_picker(cx.editor, cwd);
+@@ -3087,7 +3087,7 @@ fn file_picker_in_current_directory(cx: &mut Context) {
+ fn file_explorer(cx: &mut Context) {
+     let root = find_workspace().0;
+     if !root.exists() {
+-        cx.editor.set_error("Workspace directory does not exist");
++        cx.editor.set_error("工作区目录不存在");
+         return;
+     }
+ 
+@@ -3127,7 +3127,7 @@ fn file_explorer_in_current_directory(cx: &mut Context) {
+     let cwd = helix_stdx::env::current_working_dir();
+     if !cwd.exists() {
+         cx.editor
+-            .set_error("Current working directory does not exist");
++            .set_error("当前工作目录不存在");
+         return;
+     }
+ 
+@@ -3307,7 +3307,7 @@ pub struct FileChangeData {
+     let cwd = helix_stdx::env::current_working_dir();
+     if !cwd.exists() {
+         cx.editor
+-            .set_error("Current working directory does not exist");
++            .set_error("当前工作目录不存在");
+         return;
+     }
+ 
+@@ -3476,7 +3476,7 @@ fn last_picker(cx: &mut Context) {
+         if let Some(picker) = compositor.last_picker.take() {
+             compositor.push(picker);
+         } else {
+-            cx.editor.set_error("no last picker")
++            cx.editor.set_error("没有上一个选择器")
+         }
+     }));
+ }
+@@ -3611,7 +3611,7 @@ async fn make_format_callback(
+         if let Some((path, force)) = write {
+             let id = doc.id();
+             if let Err(err) = editor.save(id, path, force) {
+-                editor.set_error(format!("Error saving: {}", err));
++                editor.set_error(format!("保存出错：{}", err));
+             }
+         }
+     }));
+@@ -3864,7 +3864,7 @@ fn goto_last_accessed_file(cx: &mut Context) {
+     if let Some(alt) = view.docs_access_history.pop() {
+         cx.editor.switch(alt, Action::Replace);
+     } else {
+-        cx.editor.set_error("no last accessed buffer")
++        cx.editor.set_error("没有最近访问的缓冲区")
+     }
+ }
+ 
+@@ -3891,7 +3891,7 @@ fn goto_last_modified_file(cx: &mut Context) {
+     if let Some(alt) = alternate_file {
+         cx.editor.switch(alt, Action::Replace);
+     } else {
+-        cx.editor.set_error("no last modified buffer")
++        cx.editor.set_error("没有最近修改的缓冲区")
+     }
+ }
+ 
+@@ -4042,7 +4042,7 @@ fn goto_next_change_impl(cx: &mut Context, direction: Direction) {
+         let diff_handle = if let Some(diff_handle) = doc.diff_handle() {
+             diff_handle
+         } else {
+-            editor.set_status("Diff is not available in current buffer");
++            editor.set_status("当前缓冲区不支持 diff");
+             return;
+         };
+ 
+@@ -4462,7 +4462,7 @@ fn undo(cx: &mut Context) {
+     let (view, doc) = current!(cx.editor);
+     for _ in 0..count {
+         if !doc.undo(view) {
+-            cx.editor.set_status("Already at oldest change");
++            cx.editor.set_status("已是最早的修改");
+             break;
+         }
+     }
+@@ -4473,7 +4473,7 @@ fn redo(cx: &mut Context) {
+     let (view, doc) = current!(cx.editor);
+     for _ in 0..count {
+         if !doc.redo(view) {
+-            cx.editor.set_status("Already at newest change");
++            cx.editor.set_status("已是最新的修改");
+             break;
+         }
+     }
+@@ -4485,7 +4485,7 @@ fn earlier(cx: &mut Context) {
+     for _ in 0..count {
+         // rather than doing in batch we do this so get error halfway
+         if !doc.earlier(view, UndoKind::Steps(1)) {
+-            cx.editor.set_status("Already at oldest change");
++            cx.editor.set_status("已是最早的修改");
+             break;
+         }
+     }
+@@ -4497,7 +4497,7 @@ fn later(cx: &mut Context) {
+     for _ in 0..count {
+         // rather than doing in batch we do this so get error halfway
+         if !doc.later(view, UndoKind::Steps(1)) {
+-            cx.editor.set_status("Already at newest change");
++            cx.editor.set_status("已是最新的修改");
+             break;
+         }
+     }
+@@ -4542,8 +4542,7 @@ fn yank_impl(editor: &mut Editor, register: char) {
+ 
+     match editor.registers.write(register, values) {
+         Ok(_) => editor.set_status(format!(
+-            "yanked {selections} selection{} to register {register}",
+-            if selections == 1 { "" } else { "s" }
++            "已复制 {selections} 个选区到寄存器 {register}"
+         )),
+         Err(err) => editor.set_error(err.to_string()),
+     }
+@@ -4567,8 +4566,7 @@ fn yank_joined_impl(editor: &mut Editor, separator: &str, register: char) {
+ 
+     match editor.registers.write(register, vec![joined]) {
+         Ok(_) => editor.set_status(format!(
+-            "joined and yanked {selections} selection{} to register {register}",
+-            if selections == 1 { "" } else { "s" }
++            "已合并并复制 {selections} 个选区到寄存器 {register}"
+         )),
+         Err(err) => editor.set_error(err.to_string()),
+     }
+@@ -4604,7 +4602,7 @@ fn yank_primary_selection_impl(editor: &mut Editor, register: char) {
+     let selection = doc.selection(view.id).primary().fragment(text).to_string();
+ 
+     match editor.registers.write(register, vec![selection]) {
+-        Ok(_) => editor.set_status(format!("yanked primary selection to register {register}",)),
++        Ok(_) => editor.set_status(format!("已复制主选区到寄存器 {register}",)),
+         Err(err) => editor.set_error(err.to_string()),
+     }
+ }
+@@ -4927,7 +4925,7 @@ fn format_selections(cx: &mut Context) {
+ 
+     if doc.selection(view_id).len() != 1 {
+         cx.editor
+-            .set_error("format_selections only supports a single selection for now");
++            .set_error("暂时只支持单个选区的格式化");
+         return;
+     }
+ 
+@@ -4943,7 +4941,7 @@ fn format_selections(cx: &mut Context) {
+         })
+     else {
+         cx.editor
+-            .set_error("No configured language server supports range formatting");
++            .set_error("没有支持范围格式化的语言服务器");
+         return;
+     };
+ 
+@@ -5102,7 +5100,7 @@ fn keep_or_remove_selections_impl(cx: &mut Context, remove: bool) {
+             {
+                 doc.set_selection(view.id, selection);
+             } else {
+-                cx.editor.set_error("no selections remaining");
++                cx.editor.set_error("没有剩余选区");
+             }
+         },
+     )
+@@ -5138,7 +5136,7 @@ fn remove_primary_selection(cx: &mut Context) {
+ 
+     let selection = doc.selection(view.id);
+     if selection.len() == 1 {
+-        cx.editor.set_error("no selections remaining");
++        cx.editor.set_error("没有剩余选区");
+         return;
+     }
+     let index = selection.primary_index();
+@@ -5576,7 +5574,7 @@ fn jump_backward(cx: &mut Context) {
+ fn save_selection(cx: &mut Context) {
+     let (view, doc) = current!(cx.editor);
+     push_jump(view, doc);
+-    cx.editor.set_status("Selection saved to jumplist");
++    cx.editor.set_status("选区已保存到跳转列表");
+ }
+ 
+ fn rotate_view(cx: &mut Context) {
+@@ -5730,7 +5728,7 @@ fn copy_between_registers(cx: &mut Context) {
+         };
+ 
+         let Some(values) = cx.editor.registers.read(source, cx.editor) else {
+-            cx.editor.set_error(format!("register {source} is empty"));
++            cx.editor.set_error(format!("寄存器 {source} 为空"));
+             return;
+         };
+         let values: Vec<_> = values.map(|value| value.to_string()).collect();
+@@ -5749,8 +5747,7 @@ fn copy_between_registers(cx: &mut Context) {
+             let n_values = values.len();
+             match cx.editor.registers.write(dest, values) {
+                 Ok(_) => cx.editor.set_status(format!(
+-                    "yanked {n_values} value{} from register {source} to {dest}",
+-                    if n_values == 1 { "" } else { "s" }
++                    "已从寄存器 {source} 复制 {n_values} 个值到 {dest}"
+                 )),
+                 Err(err) => cx.editor.set_error(err.to_string()),
+             }
+@@ -5836,7 +5833,7 @@ fn goto_ts_object_impl(cx: &mut Context, object: &'static str, direction: Direct
+ 
+             doc.set_selection(view.id, selection);
+         } else {
+-            editor.set_status("Syntax-tree is not available in current buffer");
++            editor.set_status("当前缓冲区没有语法树");
+         }
+     };
+     cx.editor.apply_motion(motion);
+@@ -5919,7 +5916,7 @@ fn select_textobject(cx: &mut Context, objtype: textobject::TextObject) {
+                 };
+ 
+                 if ch == 'g' && doc.diff_handle().is_none() {
+-                    editor.set_status("Diff is not available in current buffer");
++                    editor.set_status("当前缓冲区不支持 diff");
+                     return;
+                 }
+ 
+@@ -6220,7 +6217,7 @@ fn shell_keep_pipe(cx: &mut Context) {
+             }
+ 
+             if ranges.is_empty() {
+-                cx.editor.set_error("No selections remaining");
++                cx.editor.set_error("没有剩余选区");
+                 return;
+             }
+ 
+@@ -6523,7 +6520,7 @@ fn goto_next_tabstop_impl(cx: &mut Context, direction: Direction) {
+     let (view, doc) = current!(cx.editor);
+     let view_id = view.id;
+     let Some(mut snippet) = doc.active_snippet.take() else {
+-        cx.editor.set_error("no snippet is currently active");
++        cx.editor.set_error("当前没有激活的代码片段");
+         return;
+     };
+     let tabstop = match direction {
+@@ -6570,14 +6567,14 @@ fn record_macro(cx: &mut Context) {
+         match cx.editor.registers.write(reg, vec![s]) {
+             Ok(_) => cx
+                 .editor
+-                .set_status(format!("Recorded to register [{}]", reg)),
++                .set_status(format!("已录制到寄存器 [{}]", reg)),
+             Err(err) => cx.editor.set_error(err.to_string()),
+         }
+     } else {
+         let reg = cx.register.take().unwrap_or('@');
+         cx.editor.macro_recording = Some((reg, Vec::new()));
+         cx.editor
+-            .set_status(format!("Recording to register [{}]", reg));
++            .set_status(format!("正在录制到寄存器 [{}]", reg));
+     }
+ }
+ 
+@@ -6602,12 +6599,12 @@ fn replay_macro(cx: &mut Context) {
+         match helix_view::input::parse_macro(&keys) {
+             Ok(keys) => keys,
+             Err(err) => {
+-                cx.editor.set_error(format!("Invalid macro: {}", err));
++                cx.editor.set_error(format!("宏无效：{}", err));
+                 return;
+             }
+         }
+     } else {
+-        cx.editor.set_error(format!("Register [{}] empty", reg));
++        cx.editor.set_error(format!("寄存器 [{}] 为空", reg));
+         return;
+     };
+ 
+diff --git a/helix-term/src/commands/lsp.rs b/helix-term/src/commands/lsp.rs
+index ac9dd6e2..f06739b3 100644
+--- a/helix-term/src/commands/lsp.rs
++++ b/helix-term/src/commands/lsp.rs
+@@ -47,7 +47,7 @@ macro_rules! language_server_with_feature {
+             Some(language_server) => language_server,
+             None => {
+                 $editor.set_error(format!(
+-                    "No configured language server supports {}",
++                    "没有支持 {} 的语言服务器",
+                     $feature
+                 ));
+                 return;
+@@ -385,7 +385,7 @@ fn nested_to_flat(
+ 
+     if futures.is_empty() {
+         cx.editor
+-            .set_error("No configured language server supports document symbols");
++            .set_error("没有支持文档符号的语言服务器");
+         return;
+     }
+ 
+@@ -446,7 +446,7 @@ pub fn workspace_symbol_picker(cx: &mut Context) {
+         == 0
+     {
+         cx.editor
+-            .set_error("No configured language server supports workspace symbols");
++            .set_error("没有支持工作区符号的语言服务器");
+         return;
+     }
+ 
+@@ -497,7 +497,7 @@ pub fn workspace_symbol_picker(cx: &mut Context) {
+             .collect();
+ 
+         if futures.is_empty() {
+-            editor.set_error("No configured language server supports workspace symbols");
++            editor.set_error("没有支持工作区符号的语言服务器");
+         }
+ 
+         let injector = injector.clone();
+@@ -741,7 +741,7 @@ pub fn code_action(cx: &mut Context) {
+ 
+     if futures.is_empty() {
+         cx.editor
+-            .set_error("No configured language server supports code actions");
++            .set_error("没有支持代码操作的语言服务器");
+         return;
+     }
+ 
+@@ -757,7 +757,7 @@ pub fn code_action(cx: &mut Context) {
+ 
+         let call = move |editor: &mut Editor, compositor: &mut Compositor| {
+             if actions.is_empty() {
+-                editor.set_error("No code actions available");
++                editor.set_error("没有可用的代码操作");
+                 return;
+             }
+             let mut picker = ui::Menu::new(actions, (), move |editor, action, event| {
+@@ -769,7 +769,7 @@ pub fn code_action(cx: &mut Context) {
+                 let action = action.unwrap();
+                 let Some(language_server) = editor.language_server_by_id(action.language_server_id)
+                 else {
+-                    editor.set_error("Language Server disappeared");
++                    editor.set_error("语言服务器已消失");
+                     return;
+                 };
+                 let offset_encoding = language_server.offset_encoding();
+@@ -928,7 +928,7 @@ fn goto_single_impl<P, F>(cx: &mut Context, feature: LanguageServerFeature, requ
+         }
+         let call = move |editor: &mut Editor, compositor: &mut Compositor| {
+             if locations.is_empty() {
+-                editor.set_error("No definition found.");
++                editor.set_error("未找到定义");
+             } else {
+                 goto_impl(editor, compositor, locations);
+             }
+@@ -1005,7 +1005,7 @@ pub fn goto_reference(cx: &mut Context) {
+         }
+         let call = move |editor: &mut Editor, compositor: &mut Compositor| {
+             if locations.is_empty() {
+-                editor.set_error("No references found.");
++                editor.set_error("未找到引用");
+             } else {
+                 goto_impl(editor, compositor, locations);
+             }
+@@ -1030,7 +1030,7 @@ pub fn hover(cx: &mut Context) {
+         == 0
+     {
+         cx.editor
+-            .set_error("No configured language server supports hover");
++            .set_error("没有支持悬浮提示的语言服务器");
+         return;
+     }
+ 
+@@ -1063,7 +1063,7 @@ pub fn hover(cx: &mut Context) {
+ 
+         let call = move |editor: &mut Editor, compositor: &mut Compositor| {
+             if hovers.is_empty() {
+-                editor.set_status("No hover results available.");
++                editor.set_status("没有可用的悬浮信息");
+                 return;
+             }
+ 
+@@ -1136,7 +1136,7 @@ fn create_rename_prompt(
+                     .find(|ls| language_server_id.map_or(true, |id| id == ls.id()))
+                 else {
+                     cx.editor
+-                        .set_error("No configured language server supports symbol renaming");
++                        .set_error("没有支持重命名的语言服务器");
+                     return;
+                 };
+ 
+@@ -1170,7 +1170,7 @@ fn create_rename_prompt(
+         .is_none()
+     {
+         cx.editor
+-            .set_error("No configured language server supports symbol renaming");
++            .set_error("没有支持重命名的语言服务器");
+         return;
+     }
+ 
+diff --git a/helix-term/src/commands/typed.rs b/helix-term/src/commands/typed.rs
+index 82cad838..0f38bae9 100644
+--- a/helix-term/src/commands/typed.rs
++++ b/helix-term/src/commands/typed.rs
+@@ -159,9 +159,8 @@ fn buffer_close_by_ids_impl(
+             cx.editor.switch(*first, Action::Replace);
+         }
+         bail!(
+-            "{} unsaved buffer{} remaining: {:?}",
++            "还有 {} 个缓冲区未保存：{:?}",
+             modified_names.len(),
+-            if modified_names.len() == 1 { "" } else { "s" },
+             modified_names,
+         );
+     }
+@@ -196,7 +195,7 @@ fn buffer_gather_paths_impl(editor: &mut Editor, args: Args) -> Vec<DocumentId>
+ 
+     if !nonexistent_buffers.is_empty() {
+         editor.set_error(format!(
+-            "cannot close non-existent buffers: {}",
++            "无法关闭不存在的缓冲区：{}",
+             nonexistent_buffers.join(", ")
+         ));
+     }
+@@ -634,7 +633,7 @@ fn set_line_ending(
+         arg if arg.starts_with("ff") => FF,
+         #[cfg(feature = "unicode-lines")]
+         arg if arg.starts_with("nel") => Nel,
+-        _ => bail!("invalid line ending"),
++        _ => bail!("行尾符无效"),
+     };
+     let (view, doc) = current!(cx.editor);
+     doc.line_ending = line_ending;
+@@ -669,7 +668,7 @@ fn earlier(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyh
+     let (view, doc) = current!(cx.editor);
+     let success = doc.earlier(view, uk);
+     if !success {
+-        cx.editor.set_status("Already at oldest change");
++        cx.editor.set_status("已是最早的修改");
+     }
+ 
+     Ok(())
+@@ -684,7 +683,7 @@ fn later(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow
+     let (view, doc) = current!(cx.editor);
+     let success = doc.later(view, uk);
+     if !success {
+-        cx.editor.set_status("Already at newest change");
++        cx.editor.set_status("已是最新的修改");
+     }
+ 
+     Ok(())
+@@ -752,9 +751,8 @@ pub(super) fn buffers_remaining_impl(editor: &mut Editor) -> anyhow::Result<()>
+             .collect();
+ 
+         bail!(
+-            "{} unsaved buffer{} remaining: {:?}",
++            "还有 {} 个缓冲区未保存：{:?}",
+             modified_names.len(),
+-            if modified_names.len() == 1 { "" } else { "s" },
+             modified_names,
+         );
+     }
+@@ -993,7 +991,7 @@ fn theme(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow
+             } else if let Some(theme_name) = args.first() {
+                 if let Ok(theme) = cx.editor.theme_loader.load(theme_name) {
+                     if !(true_color || theme.is_16_color()) {
+-                        bail!("Unsupported theme: theme requires true color support");
++                        bail!("不支持该主题：需要真彩色终端");
+                     }
+                     cx.editor.set_theme_preview(theme);
+                 };
+@@ -1005,9 +1003,9 @@ fn theme(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow
+                     .editor
+                     .theme_loader
+                     .load(theme_name)
+-                    .map_err(|err| anyhow::anyhow!("Could not load theme: {}", err))?;
++                    .map_err(|err| anyhow::anyhow!("无法加载主题：{}", err))?;
+                 if !(true_color || theme.is_16_color()) {
+-                    bail!("Unsupported theme: theme requires true color support");
++                    bail!("不支持该主题：需要真彩色终端");
+                 }
+                 cx.editor.set_theme(theme);
+             } else {
+@@ -1201,20 +1199,20 @@ fn change_current_directory(
+             .editor
+             .get_last_cwd()
+             .map(|path| Cow::Owned(path.to_path_buf()))
+-            .ok_or_else(|| anyhow!("No previous working directory"))?,
++            .ok_or_else(|| anyhow!("没有上一个工作目录"))?,
+         Some(path) => helix_stdx::path::expand_tilde(Path::new(path)),
+         None => Cow::Owned(home_dir()?),
+     };
+ 
+     cx.editor.set_cwd(&dir).map_err(|err| {
+         anyhow!(
+-            "Could not change working directory to '{}': {err}",
++            "无法切换到目录 '{}'：{err}",
+             dir.display()
+         )
+     })?;
+ 
+     cx.editor.set_status(format!(
+-        "Current working directory is now {}",
++        "当前工作目录已切换到 {}",
+         helix_stdx::env::current_working_dir().display()
+     ));
+ 
+@@ -1231,12 +1229,12 @@ fn show_current_directory(
+     }
+ 
+     let cwd = helix_stdx::env::current_working_dir();
+-    let message = format!("Current working directory is {}", cwd.display());
++    let message = format!("当前工作目录为 {}", cwd.display());
+ 
+     if cwd.exists() {
+         cx.editor.set_status(message);
+     } else {
+-        cx.editor.set_error(format!("{} (deleted)", message));
++        cx.editor.set_error(format!("{}（已删除）", message));
+     }
+     Ok(())
+ }
+@@ -1367,7 +1365,7 @@ fn get_character_info(
+             );
+ 
+             if let encoding::EncoderResult::Unmappable(char) = result {
+-                bail!("{char:?} cannot be mapped to {}", encoding.name());
++                bail!("{char:?} 无法映射到 {}", encoding.name());
+             }
+ 
+             for byte in &bytes[current_byte..] {
+@@ -1546,7 +1544,7 @@ fn lsp_workspace_command(
+                         serde_json::Deserializer::from_str(rest)
+                             .into_iter()
+                             .collect::<Result<Vec<Value>, _>>()
+-                            .map_err(|err| anyhow!("failed to parse arguments: {err}"))
++                            .map_err(|err| anyhow!("参数解析失败：{err}"))
+                     })
+                     .transpose()?
+                     .filter(|args| !args.is_empty());
+@@ -1562,12 +1560,12 @@ fn lsp_workspace_command(
+             }
+             [] => {
+                 cx.editor.set_status(format!(
+-                    "`{command}` is not supported for any language server"
++                    "没有语言服务器支持 `{command}`"
+                 ));
+             }
+             _ => {
+                 cx.editor.set_status(format!(
+-                    "`{command}` supported by multiple language servers"
++                    "多个语言服务器都支持 `{command}`"
+                 ));
+             }
+         }
+@@ -1599,8 +1597,7 @@ fn lsp_restart(cx: &mut compositor::Context, args: Args, event: PromptEvent) ->
+             .map(|arg| arg.as_ref())
+             .partition(|name| language_servers.contains(name));
+         if !invalid.is_empty() {
+-            let s = if invalid.len() == 1 { "" } else { "s" };
+-            bail!("Unknown language server{s}: {}", invalid.join(", "));
++            bail!("未知语言服务器：{}", invalid.join(", "));
+         }
+         valid
+     };
+@@ -1654,7 +1651,7 @@ fn lsp_restart(cx: &mut compositor::Context, args: Args, event: PromptEvent) ->
+         Ok(())
+     } else {
+         Err(anyhow::anyhow!(
+-            "Error restarting language servers: {}",
++            "重启语言服务器出错：{}",
+             errors.join(", ")
+         ))
+     }
+@@ -1678,8 +1675,7 @@ fn lsp_stop(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> any
+             .map(|arg| arg.to_string())
+             .partition(|name| language_servers.contains(name));
+         if !invalid.is_empty() {
+-            let s = if invalid.len() == 1 { "" } else { "s" };
+-            bail!("Unknown language server{s}: {}", invalid.join(", "));
++            bail!("未知语言服务器：{}", invalid.join(", "));
+         }
+         valid
+     };
+@@ -1863,7 +1859,7 @@ fn debug_eval(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> a
+         let (frame, thread_id) = match (debugger.active_frame, debugger.thread_id) {
+             (Some(frame), Some(thread_id)) => (frame, thread_id),
+             _ => {
+-                bail!("Cannot find current stack frame to access variables")
++                bail!("找不到当前栈帧，无法查看变量")
+             }
+         };
+ 
+@@ -1996,7 +1992,7 @@ fn get_option(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> a
+     }
+ 
+     let key = &args[0].to_lowercase();
+-    let key_error = || anyhow::anyhow!("Unknown key `{}`", key);
++    let key_error = || anyhow::anyhow!("未知按键 `{}`", key);
+ 
+     let config = serde_json::json!(cx.editor.config().deref());
+     let pointer = format!("/{}", key.replace('.', "/"));
+@@ -2015,8 +2011,8 @@ fn set_option(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> a
+ 
+     let (key, arg) = (&args[0].to_lowercase(), args[1].trim());
+ 
+-    let key_error = || anyhow::anyhow!("Unknown key `{}`", key);
+-    let field_error = |_| anyhow::anyhow!("Could not parse field `{}`", arg);
++    let key_error = || anyhow::anyhow!("未知按键 `{}`", key);
++    let field_error = |_| anyhow::anyhow!("无法解析字段 `{}`", arg);
+ 
+     let mut config = serde_json::json!(&cx.editor.config().deref());
+     let pointer = format!("/{}", key.replace('.', "/"));
+@@ -2051,7 +2047,7 @@ fn toggle_option(
+ 
+     let key = &args[0].to_lowercase();
+ 
+-    let key_error = || anyhow::anyhow!("Unknown key `{}`", key);
++    let key_error = || anyhow::anyhow!("未知按键 `{}`", key);
+ 
+     let mut config = serde_json::json!(&cx.editor.config().deref());
+     let pointer = format!("/{}", key.replace('.', "/"));
+@@ -2074,7 +2070,7 @@ fn toggle_option(
+             let values: Vec<_> = command_line::Tokenizer::new(&args[1], true)
+                 .map(|res| res.map(|token| token.content))
+                 .collect::<Result<_, _>>()
+-                .map_err(|err| anyhow!("failed to parse values: {err}"))?;
++                .map_err(|err| anyhow!("值解析失败：{err}"))?;
+ 
+             Value::String(
+                 values
+@@ -2086,7 +2082,7 @@ fn toggle_option(
+                     .to_string(),
+             )
+         }
+-        Value::Null => bail!("Configuration {key} cannot be toggled"),
++        Value::Null => bail!("配置项 {key} 不能被切换"),
+         Value::Number(_) | Value::Array(_) | Value::Object(_) => {
+             ensure!(
+                 args.len() == 2,
+@@ -2103,13 +2099,13 @@ fn toggle_option(
+             let values: Vec<Value> = serde_json::Deserializer::from_str(&args[1])
+                 .into_iter()
+                 .collect::<Result<_, _>>()
+-                .map_err(|err| anyhow!("failed to parse value: {err}"))?;
++                .map_err(|err| anyhow!("值解析失败：{err}"))?;
+ 
+             if let Some(wrongly_typed_value) = values
+                 .iter()
+                 .find(|v| std::mem::discriminant(*v) != std::mem::discriminant(&*value))
+             {
+-                bail!("value '{wrongly_typed_value}' has a different type than '{value}'");
++                bail!("值 '{wrongly_typed_value}' 与 '{value}' 类型不同");
+             }
+ 
+             values
+@@ -2123,7 +2119,7 @@ fn toggle_option(
+ 
+     let status = format!("'{key}' is now set to {value}");
+     let config = serde_json::from_value(config)
+-        .map_err(|err| anyhow::anyhow!("Failed to parse config: {err}"))?;
++        .map_err(|err| anyhow::anyhow!("配置解析失败：{err}"))?;
+ 
+     cx.editor
+         .config_events
+@@ -2177,7 +2173,7 @@ fn sort(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow:
+     let selection = doc.selection(view.id);
+ 
+     if selection.len() == 1 {
+-        bail!("Sorting requires multiple selections. Hint: split selection first");
++        bail!("排序需要多个选区，提示：先拆分选区");
+     }
+ 
+     let mut fragments: Vec<_> = selection
+@@ -2407,7 +2403,7 @@ fn run_shell_command(
+                     ));
+                     compositor.replace_or_push("shell", popup);
+                 }
+-                editor.set_status("Command run");
++                editor.set_status("命令已执行");
+             },
+         ));
+         Ok(call)
+@@ -2431,7 +2427,7 @@ fn reset_diff_change(
+ 
+     let (view, doc) = current!(editor);
+     let Some(handle) = doc.diff_handle() else {
+-        bail!("Diff is not available in the current buffer")
++        bail!("当前缓冲区不支持 diff")
+     };
+ 
+     let diff = handle.load();
+@@ -2455,17 +2451,14 @@ fn reset_diff_change(
+             }),
+     );
+     if changes == 0 {
+-        bail!("There are no changes under any selection");
++        bail!("所有选区下都没有变更");
+     }
+ 
+     drop(diff); // make borrow check happy
+     doc.apply(&transaction, view.id);
+     doc.append_changes_to_history(view);
+     view.ensure_cursor_in_view(doc, scrolloff);
+-    cx.editor.set_status(format!(
+-        "Reset {changes} change{}",
+-        if changes == 1 { "" } else { "s" }
+-    ));
++    cx.editor.set_status(format!("已重置 {changes} 处变更"));
+     Ok(())
+ }
+ 
+@@ -2480,7 +2473,7 @@ fn clear_register(
+ 
+     if args.is_empty() {
+         cx.editor.registers.clear();
+-        cx.editor.set_status("All registers cleared");
++        cx.editor.set_status("已清空所有寄存器");
+         return Ok(());
+     }
+ 
+@@ -2491,10 +2484,10 @@ fn clear_register(
+     let register = args[0].chars().next().unwrap_or_default();
+     if cx.editor.registers.remove(register) {
+         cx.editor
+-            .set_status(format!("Register {} cleared", register));
++            .set_status(format!("已清空寄存器 {}", register));
+     } else {
+         cx.editor
+-            .set_error(format!("Register {} not found", register));
++            .set_error(format!("未找到寄存器 {}", register));
+     }
+     Ok(())
+ }
+@@ -2539,7 +2532,7 @@ fn move_buffer(cx: &mut compositor::Context, args: Args, event: PromptEvent) ->
+         .unwrap_or(new_path);
+ 
+     if let Err(err) = cx.editor.move_path(&old_path, new_path.as_ref()) {
+-        bail!("Could not move file: {err}");
++        bail!("无法移动文件：{err}");
+     }
+     Ok(())
+ }
+@@ -2573,14 +2566,11 @@ fn yank_diagnostic(
+         .collect();
+     let n = diag.len();
+     if n == 0 {
+-        bail!("No diagnostics under primary selection");
++        bail!("主选区下没有诊断");
+     }
+ 
+     cx.editor.registers.write(reg, diag)?;
+-    cx.editor.set_status(format!(
+-        "Yanked {n} diagnostic{} to register {reg}",
+-        if n == 1 { "" } else { "s" }
+-    ));
++    cx.editor.set_status(format!("已复制 {n} 条诊断到寄存器 {reg}"));
+     Ok(())
+ }
+ 
+@@ -2601,10 +2591,10 @@ fn read(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow:
+         path
+     );
+ 
+-    let file = std::fs::File::open(path).map_err(|err| anyhow!("error opening file: {}", err))?;
++    let file = std::fs::File::open(path).map_err(|err| anyhow!("打开文件出错：{}", err))?;
+     let mut reader = BufReader::new(file);
+     let (contents, _, _) = read_to_string(&mut reader, Some(doc.encoding()))
+-        .map_err(|err| anyhow!("error reading file: {}", err))?;
++        .map_err(|err| anyhow!("读取文件出错：{}", err))?;
+     let contents = Tendril::from(contents);
+     let selection = doc.selection(view.id);
+     let transaction = Transaction::insert(doc.text(), selection, contents);
+@@ -2642,7 +2632,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     flags: &[Flag {
+         name: "skip-visible",
+         alias: Some('s'),
+-        doc: "don't close buffers that are visible",
++        doc: "不关闭可见的缓冲区",
+         ..Flag::DEFAULT
+     }],
+     ..Signature::DEFAULT
+@@ -2667,7 +2657,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+ 
+ const WRITE_NO_FORMAT_FLAG: Flag = Flag {
+     name: "no-format",
+-    doc: "skip auto-formatting",
++    doc: "跳过自动格式化",
+     ..Flag::DEFAULT
+ };
+ 
+@@ -2675,7 +2665,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "quit",
+         aliases: &["q"],
+-        doc: "Close the current view.",
++        doc: "关闭当前视图",
+         fun: quit,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2686,7 +2676,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "quit!",
+         aliases: &["q!"],
+-        doc: "Force close the current view, ignoring unsaved changes.",
++        doc: "强制关闭当前视图，忽略未保存修改",
+         fun: force_quit,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2697,7 +2687,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "open",
+         aliases: &["o", "edit", "e"],
+-        doc: "Open a file from disk into the current view.",
++        doc: "从磁盘打开文件到当前视图",
+         fun: open,
+         completer: CommandCompleter::all(completers::filename),
+         signature: Signature {
+@@ -2708,7 +2698,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "buffer-close",
+         aliases: &["bc", "bclose"],
+-        doc: "Close the current buffer.",
++        doc: "关闭当前缓冲区",
+         fun: buffer_close,
+         completer: CommandCompleter::all(completers::buffer),
+         signature: Signature {
+@@ -2719,7 +2709,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "buffer-close!",
+         aliases: &["bc!", "bclose!"],
+-        doc: "Close the current buffer forcefully, ignoring unsaved changes.",
++        doc: "强制关闭当前缓冲区，忽略未保存修改",
+         fun: force_buffer_close,
+         completer: CommandCompleter::all(completers::buffer),
+         signature: Signature {
+@@ -2730,7 +2720,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "buffer-close-others",
+         aliases: &["bco", "bcloseother"],
+-        doc: "Close all buffers but the currently focused one.",
++        doc: "关闭其它所有缓冲区",
+         fun: buffer_close_others,
+         completer: CommandCompleter::none(),
+         signature: BUFFER_CLOSE_OTHERS_SIGNATURE,
+@@ -2738,7 +2728,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "buffer-close-others!",
+         aliases: &["bco!", "bcloseother!"],
+-        doc: "Force close all buffers but the currently focused one.",
++        doc: "强制关闭其它所有缓冲区",
+         fun: force_buffer_close_others,
+         completer: CommandCompleter::none(),
+         signature: BUFFER_CLOSE_OTHERS_SIGNATURE,
+@@ -2746,7 +2736,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "buffer-close-all",
+         aliases: &["bca", "bcloseall"],
+-        doc: "Close all buffers without quitting.",
++        doc: "关闭所有缓冲区但不退出",
+         fun: buffer_close_all,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2757,7 +2747,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "buffer-close-all!",
+         aliases: &["bca!", "bcloseall!"],
+-        doc: "Force close all buffers ignoring unsaved changes without quitting.",
++        doc: "强制关闭所有缓冲区（不退出，忽略未保存修改）",
+         fun: force_buffer_close_all,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2768,7 +2758,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "buffer-next",
+         aliases: &["bn", "bnext"],
+-        doc: "Goto next buffer.",
++        doc: "跳到下一个缓冲区",
+         fun: buffer_next,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2779,7 +2769,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "buffer-previous",
+         aliases: &["bp", "bprev"],
+-        doc: "Goto previous buffer.",
++        doc: "跳到上一个缓冲区",
+         fun: buffer_previous,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2790,7 +2780,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "write",
+         aliases: &["w"],
+-        doc: "Write changes to disk. Accepts an optional path (:write some/path.txt)",
++        doc: "将修改写入磁盘，可带路径 (:write some/path.txt)",
+         fun: write,
+         completer: CommandCompleter::positional(&[completers::filename]),
+         signature: Signature {
+@@ -2802,7 +2792,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "write!",
+         aliases: &["w!"],
+-        doc: "Force write changes to disk creating necessary subdirectories. Accepts an optional path (:write! some/path.txt)",
++        doc: "强制写入磁盘并自动创建目录，可带路径 (:write! some/path.txt)",
+         fun: force_write,
+         completer: CommandCompleter::positional(&[completers::filename]),
+         signature: Signature {
+@@ -2814,7 +2804,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "write-buffer-close",
+         aliases: &["wbc"],
+-        doc: "Write changes to disk and closes the buffer. Accepts an optional path (:write-buffer-close some/path.txt)",
++        doc: "写入磁盘并关闭缓冲区，可带路径 (:write-buffer-close some/path.txt)",
+         fun: write_buffer_close,
+         completer: CommandCompleter::positional(&[completers::filename]),
+         signature: Signature {
+@@ -2826,7 +2816,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "write-buffer-close!",
+         aliases: &["wbc!"],
+-        doc: "Force write changes to disk creating necessary subdirectories and closes the buffer. Accepts an optional path (:write-buffer-close! some/path.txt)",
++        doc: "强制写入磁盘、自动建目录并关闭缓冲区 (:write-buffer-close! some/path.txt)",
+         fun: force_write_buffer_close,
+         completer: CommandCompleter::positional(&[completers::filename]),
+         signature: Signature {
+@@ -2838,7 +2828,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "new",
+         aliases: &["n"],
+-        doc: "Create a new scratch buffer.",
++        doc: "新建暂存缓冲区",
+         fun: new_file,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2849,7 +2839,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "format",
+         aliases: &["fmt"],
+-        doc: "Format the file using an external formatter or language server.",
++        doc: "用外部格式化器或语言服务器格式化文件",
+         fun: format,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2860,7 +2850,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "indent-style",
+         aliases: &[],
+-        doc: "Set the indentation style for editing. ('t' for tabs or 1-16 for number of spaces.)",
++        doc: "设置缩进风格（t 为制表符，1-16 为空格数）",
+         fun: set_indent_style,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2872,9 +2862,9 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+         name: "line-ending",
+         aliases: &[],
+         #[cfg(not(feature = "unicode-lines"))]
+-        doc: "Set the document's default line ending. Options: crlf, lf.",
++        doc: "设置行尾符（可选 crlf、lf）",
+         #[cfg(feature = "unicode-lines")]
+-        doc: "Set the document's default line ending. Options: crlf, lf, cr, ff, nel.",
++        doc: "设置行尾符（可选 crlf、lf、cr、ff、nel）",
+         fun: set_line_ending,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2885,7 +2875,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "earlier",
+         aliases: &["ear"],
+-        doc: "Jump back to an earlier point in edit history. Accepts a number of steps or a time span.",
++        doc: "回到更早的编辑历史，可给步数或时间跨度",
+         fun: earlier,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2896,7 +2886,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "later",
+         aliases: &["lat"],
+-        doc: "Jump to a later point in edit history. Accepts a number of steps or a time span.",
++        doc: "前进到更晚的编辑历史，可给步数或时间跨度",
+         fun: later,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2907,7 +2897,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "write-quit",
+         aliases: &["wq", "x"],
+-        doc: "Write changes to disk and close the current view. Accepts an optional path (:wq some/path.txt)",
++        doc: "写入磁盘并关闭当前视图，可带路径 (:wq some/path.txt)",
+         fun: write_quit,
+         completer: CommandCompleter::positional(&[completers::filename]),
+         signature: Signature {
+@@ -2919,7 +2909,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "write-quit!",
+         aliases: &["wq!", "x!"],
+-        doc: "Write changes to disk and close the current view forcefully. Accepts an optional path (:wq! some/path.txt)",
++        doc: "强制写入磁盘并关闭当前视图 (:wq! some/path.txt)",
+         fun: force_write_quit,
+         completer: CommandCompleter::positional(&[completers::filename]),
+         signature: Signature {
+@@ -2931,7 +2921,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "write-all",
+         aliases: &["wa"],
+-        doc: "Write changes from all buffers to disk.",
++        doc: "将所有缓冲区的修改写入磁盘",
+         fun: write_all,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2943,7 +2933,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "write-all!",
+         aliases: &["wa!"],
+-        doc: "Forcefully write changes from all buffers to disk creating necessary subdirectories.",
++        doc: "强制写入所有缓冲区，并自动创建目录",
+         fun: force_write_all,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2955,7 +2945,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "write-quit-all",
+         aliases: &["wqa", "xa"],
+-        doc: "Write changes from all buffers to disk and close all views.",
++        doc: "写入所有缓冲区并关闭所有视图",
+         fun: write_all_quit,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2967,7 +2957,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "write-quit-all!",
+         aliases: &["wqa!", "xa!"],
+-        doc: "Write changes from all buffers to disk and close all views forcefully (ignoring unsaved changes).",
++        doc: "强制写入所有缓冲区并关闭所有视图（忽略未保存修改）",
+         fun: force_write_all_quit,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2979,7 +2969,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "quit-all",
+         aliases: &["qa"],
+-        doc: "Close all views.",
++        doc: "关闭所有视图",
+         fun: quit_all,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -2990,7 +2980,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "quit-all!",
+         aliases: &["qa!"],
+-        doc: "Force close all views ignoring unsaved changes.",
++        doc: "强制关闭所有视图，忽略未保存修改",
+         fun: force_quit_all,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3001,7 +2991,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "cquit",
+         aliases: &["cq"],
+-        doc: "Quit with exit code (default 1). Accepts an optional integer exit code (:cq 2).",
++        doc: "带退出码退出（默认 1），可给整数退出码 (:cq 2)",
+         fun: cquit,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3012,7 +3002,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "cquit!",
+         aliases: &["cq!"],
+-        doc: "Force quit with exit code (default 1) ignoring unsaved changes. Accepts an optional integer exit code (:cq! 2).",
++        doc: "强制带退出码退出（默认 1，忽略未保存修改），可给整数退出码 (:cq! 2)",
+         fun: force_cquit,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3023,7 +3013,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "theme",
+         aliases: &[],
+-        doc: "Change the editor theme (show current theme if no name specified).",
++        doc: "切换编辑器主题（不带名字则显示当前主题）",
+         fun: theme,
+         completer: CommandCompleter::positional(&[completers::theme]),
+         signature: Signature {
+@@ -3034,7 +3024,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "yank-join",
+         aliases: &[],
+-        doc: "Yank joined selections. A separator can be provided as first argument. Default value is newline.",
++        doc: "合并选区并复制，可把分隔符作为第一个参数（默认换行）",
+         fun: yank_joined,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3045,7 +3035,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "clipboard-yank",
+         aliases: &[],
+-        doc: "Yank main selection into system clipboard.",
++        doc: "主选区复制到系统剪贴板",
+         fun: yank_main_selection_to_clipboard,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3056,7 +3046,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "clipboard-yank-join",
+         aliases: &[],
+-        doc: "Yank joined selections into system clipboard. A separator can be provided as first argument. Default value is newline.", // FIXME: current UI can't display long doc.
++        doc: "合并选区并复制到系统剪贴板，可指定分隔符（默认换行）", // FIXME: current UI can't display long doc.
+         fun: yank_joined_to_clipboard,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3067,7 +3057,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "primary-clipboard-yank",
+         aliases: &[],
+-        doc: "Yank main selection into system primary clipboard.",
++        doc: "主选区复制到系统主剪贴板",
+         fun: yank_main_selection_to_primary_clipboard,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3078,7 +3068,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "primary-clipboard-yank-join",
+         aliases: &[],
+-        doc: "Yank joined selections into system primary clipboard. A separator can be provided as first argument. Default value is newline.", // FIXME: current UI can't display long doc.
++        doc: "合并选区并复制到系统主剪贴板，可指定分隔符（默认换行）", // FIXME: current UI can't display long doc.
+         fun: yank_joined_to_primary_clipboard,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3089,7 +3079,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "clipboard-paste-after",
+         aliases: &[],
+-        doc: "Paste system clipboard after selections.",
++        doc: "在选区后粘贴系统剪贴板",
+         fun: paste_clipboard_after,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3100,7 +3090,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "clipboard-paste-before",
+         aliases: &[],
+-        doc: "Paste system clipboard before selections.",
++        doc: "在选区前粘贴系统剪贴板",
+         fun: paste_clipboard_before,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3111,7 +3101,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "clipboard-paste-replace",
+         aliases: &[],
+-        doc: "Replace selections with content of system clipboard.",
++        doc: "用系统剪贴板内容替换选区",
+         fun: replace_selections_with_clipboard,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3122,7 +3112,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "primary-clipboard-paste-after",
+         aliases: &[],
+-        doc: "Paste primary clipboard after selections.",
++        doc: "在选区后粘贴主剪贴板",
+         fun: paste_primary_clipboard_after,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3133,7 +3123,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "primary-clipboard-paste-before",
+         aliases: &[],
+-        doc: "Paste primary clipboard before selections.",
++        doc: "在选区前粘贴主剪贴板",
+         fun: paste_primary_clipboard_before,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3144,7 +3134,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "primary-clipboard-paste-replace",
+         aliases: &[],
+-        doc: "Replace selections with content of system primary clipboard.",
++        doc: "用系统主剪贴板内容替换选区",
+         fun: replace_selections_with_primary_clipboard,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3155,7 +3145,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "show-clipboard-provider",
+         aliases: &[],
+-        doc: "Show clipboard provider name in status bar.",
++        doc: "在状态栏显示剪贴板提供者",
+         fun: show_clipboard_provider,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3166,7 +3156,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "change-current-directory",
+         aliases: &["cd"],
+-        doc: "Change the current working directory.",
++        doc: "切换当前工作目录",
+         fun: change_current_directory,
+         completer: CommandCompleter::positional(&[completers::directory]),
+         signature: Signature {
+@@ -3177,7 +3167,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "show-directory",
+         aliases: &["pwd"],
+-        doc: "Show the current working directory.",
++        doc: "显示当前工作目录",
+         fun: show_current_directory,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3188,7 +3178,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "encoding",
+         aliases: &[],
+-        doc: "Set encoding. Based on `https://encoding.spec.whatwg.org`.",
++        doc: "设置编码（依据 WHATWG 编码规范）",
+         fun: set_encoding,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3199,7 +3189,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "character-info",
+         aliases: &["char"],
+-        doc: "Get info about the character under the primary cursor.",
++        doc: "查看主光标处字符信息",
+         fun: get_character_info,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3210,7 +3200,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "reload",
+         aliases: &["rl"],
+-        doc: "Discard changes and reload from the source file.",
++        doc: "丢弃修改并从源文件重新加载",
+         fun: reload,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3221,7 +3211,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "reload-all",
+         aliases: &["rla"],
+-        doc: "Discard changes and reload all documents from the source files.",
++        doc: "丢弃修改并重新加载所有文档",
+         fun: reload_all,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3232,7 +3222,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "update",
+         aliases: &["u"],
+-        doc: "Write changes only if the file has been modified.",
++        doc: "仅当文件被修改时写入",
+         fun: update,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3243,7 +3233,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "lsp-workspace-command",
+         aliases: &[],
+-        doc: "Open workspace command picker",
++        doc: "打开工作区命令选择器",
+         fun: lsp_workspace_command,
+         completer: CommandCompleter::positional(&[completers::lsp_workspace_command]),
+         signature: Signature {
+@@ -3255,7 +3245,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "lsp-restart",
+         aliases: &[],
+-        doc: "Restarts the given language servers, or all language servers that are used by the current file if no arguments are supplied",
++        doc: "重启指定语言服务器，不带参数则重启当前文件用到的全部服务器",
+         fun: lsp_restart,
+         completer: CommandCompleter::all(completers::configured_language_servers),
+         signature: Signature {
+@@ -3266,7 +3256,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "lsp-stop",
+         aliases: &[],
+-        doc: "Stops the given language servers, or all language servers that are used by the current file if no arguments are supplied",
++        doc: "停止指定语言服务器，不带参数则停止当前文件用到的全部服务器",
+         fun: lsp_stop,
+         completer: CommandCompleter::all(completers::active_language_servers),
+         signature: Signature {
+@@ -3277,7 +3267,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "tree-sitter-scopes",
+         aliases: &[],
+-        doc: "Display tree sitter scopes, primarily for theming and development.",
++        doc: "显示语法树作用域（主要用于主题开发）",
+         fun: tree_sitter_scopes,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3288,7 +3278,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "tree-sitter-highlight-name",
+         aliases: &[],
+-        doc: "Display name of tree-sitter highlight scope under the cursor.",
++        doc: "显示光标处语法高亮作用域名",
+         fun: tree_sitter_highlight_name,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3299,7 +3289,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "debug-start",
+         aliases: &["dbg"],
+-        doc: "Start a debug session from a given template with given parameters.",
++        doc: "用给定模板和参数启动调试会话",
+         fun: debug_start,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3310,7 +3300,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "debug-remote",
+         aliases: &["dbg-tcp"],
+-        doc: "Connect to a debug adapter by TCP address and start a debugging session from a given template with given parameters.",
++        doc: "通过 TCP 连接调试适配器，并按模板和参数启动调试",
+         fun: debug_remote,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3321,7 +3311,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "debug-eval",
+         aliases: &[],
+-        doc: "Evaluate expression in current debug context.",
++        doc: "在当前调试上下文求值表达式",
+         fun: debug_eval,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3332,7 +3322,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "vsplit",
+         aliases: &["vs"],
+-        doc: "Open the file in a vertical split.",
++        doc: "垂直分屏打开文件",
+         fun: vsplit,
+         completer: CommandCompleter::all(completers::filename),
+         signature: Signature {
+@@ -3343,7 +3333,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "vsplit-new",
+         aliases: &["vnew"],
+-        doc: "Open a scratch buffer in a vertical split.",
++        doc: "垂直分屏新建暂存缓冲区",
+         fun: vsplit_new,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3354,7 +3344,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "hsplit",
+         aliases: &["hs", "sp"],
+-        doc: "Open the file in a horizontal split.",
++        doc: "水平分屏打开文件",
+         fun: hsplit,
+         completer: CommandCompleter::all(completers::filename),
+         signature: Signature {
+@@ -3365,7 +3355,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "hsplit-new",
+         aliases: &["hnew"],
+-        doc: "Open a scratch buffer in a horizontal split.",
++        doc: "水平分屏新建暂存缓冲区",
+         fun: hsplit_new,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3376,7 +3366,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "tutor",
+         aliases: &[],
+-        doc: "Open the tutorial.",
++        doc: "打开入门教程",
+         fun: tutor,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3387,7 +3377,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "goto",
+         aliases: &["g"],
+-        doc: "Goto line number.",
++        doc: "跳到指定行号",
+         fun: goto_line_number,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3398,7 +3388,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "set-language",
+         aliases: &["lang"],
+-        doc: "Set the language of current buffer (show current language if no value specified).",
++        doc: "设置当前缓冲区语言（不带值则显示当前语言）",
+         fun: language,
+         completer: CommandCompleter::positional(&[completers::language]),
+         signature: Signature {
+@@ -3409,7 +3399,8 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "set-option",
+         aliases: &["set"],
+-        doc: "Set a config option at runtime.\nFor example to disable smart case search, use `:set search.smart-case false`.",
++        doc: "运行时设置配置项。
++例如关闭智能大小写搜索：`:set search.smart-case false`",
+         fun: set_option,
+         // TODO: Add support for completion of the options value(s), when appropriate.
+         completer: CommandCompleter::positional(&[completers::setting]),
+@@ -3422,7 +3413,8 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "toggle-option",
+         aliases: &["toggle"],
+-        doc: "Toggle a config option at runtime.\nFor example to toggle smart case search, use `:toggle search.smart-case`.",
++        doc: "运行时切换配置项。
++例如切换智能大小写搜索：`:toggle search.smart-case`",
+         fun: toggle_option,
+         completer: CommandCompleter::positional(&[completers::setting]),
+         signature: Signature {
+@@ -3434,7 +3426,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "get-option",
+         aliases: &["get"],
+-        doc: "Get the current value of a config option.",
++        doc: "查看配置项当前值",
+         fun: get_option,
+         completer: CommandCompleter::positional(&[completers::setting]),
+         signature: Signature {
+@@ -3445,7 +3437,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "sort",
+         aliases: &[],
+-        doc: "Sort ranges in selection.",
++        doc: "对选区内容排序",
+         fun: sort,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3454,13 +3446,13 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+                 Flag {
+                     name: "insensitive",
+                     alias: Some('i'),
+-                    doc: "sort the ranges case-insensitively",
++                    doc: "忽略大小写排序选区内容",
+                     ..Flag::DEFAULT
+                 },
+                 Flag {
+                     name: "reverse",
+                     alias: Some('r'),
+-                    doc: "sort ranges in reverse order",
++                    doc: "反向排序选区内容",
+                     ..Flag::DEFAULT
+                 },
+             ],
+@@ -3470,7 +3462,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "reflow",
+         aliases: &[],
+-        doc: "Hard-wrap the current selection of lines to a given width.",
++        doc: "按给定宽度硬换行当前选区",
+         fun: reflow,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3481,7 +3473,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "tree-sitter-subtree",
+         aliases: &["ts-subtree"],
+-        doc: "Display the smallest tree-sitter subtree that spans the primary selection, primarily for debugging queries.",
++        doc: "显示覆盖主选区的最小语法树节点（用于调试查询）",
+         fun: tree_sitter_subtree,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3492,7 +3484,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "config-reload",
+         aliases: &[],
+-        doc: "Refresh user config.",
++        doc: "重新加载用户配置",
+         fun: refresh_config,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3503,7 +3495,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "config-open",
+         aliases: &[],
+-        doc: "Open the user config.toml file.",
++        doc: "打开用户 config.toml",
+         fun: open_config,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3514,7 +3506,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "config-open-workspace",
+         aliases: &[],
+-        doc: "Open the workspace config.toml file.",
++        doc: "打开工作区 config.toml",
+         fun: open_workspace_config,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3525,7 +3517,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "log-open",
+         aliases: &[],
+-        doc: "Open the helix log file.",
++        doc: "打开 helix 日志文件",
+         fun: open_log,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3536,7 +3528,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "insert-output",
+         aliases: &[],
+-        doc: "Run shell command, inserting output before each selection.",
++        doc: "运行 shell 命令，输出插到每个选区前",
+         fun: insert_output,
+         completer: SHELL_COMPLETER,
+         signature: SHELL_SIGNATURE,
+@@ -3544,7 +3536,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "append-output",
+         aliases: &[],
+-        doc: "Run shell command, appending output after each selection.",
++        doc: "运行 shell 命令，输出追加到每个选区后",
+         fun: append_output,
+         completer: SHELL_COMPLETER,
+         signature: SHELL_SIGNATURE,
+@@ -3552,7 +3544,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "pipe",
+         aliases: &["|"],
+-        doc: "Pipe each selection to the shell command.",
++        doc: "将每个选区送入 shell 命令",
+         fun: pipe,
+         completer: SHELL_COMPLETER,
+         signature: SHELL_SIGNATURE,
+@@ -3560,7 +3552,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "pipe-to",
+         aliases: &[],
+-        doc: "Pipe each selection to the shell command, ignoring output.",
++        doc: "将每个选区送入 shell 命令（丢弃输出）",
+         fun: pipe_to,
+         completer: SHELL_COMPLETER,
+         signature: SHELL_SIGNATURE,
+@@ -3568,7 +3560,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "run-shell-command",
+         aliases: &["sh", "!"],
+-        doc: "Run a shell command",
++        doc: "运行 shell 命令",
+         fun: run_shell_command,
+         completer: SHELL_COMPLETER,
+         signature: SHELL_SIGNATURE,
+@@ -3576,7 +3568,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "reset-diff-change",
+         aliases: &["diffget", "diffg"],
+-        doc: "Reset the diff change at the cursor position.",
++        doc: "重置光标处的 diff 变更",
+         fun: reset_diff_change,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3587,7 +3579,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "clear-register",
+         aliases: &[],
+-        doc: "Clear given register. If no argument is provided, clear all registers.",
++        doc: "清空指定寄存器，不带参数则清空所有寄存器",
+         fun: clear_register,
+         completer: CommandCompleter::all(completers::register),
+         signature: Signature {
+@@ -3598,7 +3590,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "redraw",
+         aliases: &[],
+-        doc: "Clear and re-render the whole UI",
++        doc: "清屏并重绘整个界面",
+         fun: redraw,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3609,7 +3601,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "move",
+         aliases: &["mv"],
+-        doc: "Move the current buffer and its corresponding file to a different path",
++        doc: "将当前缓冲区及其文件移动到新路径",
+         fun: move_buffer,
+         completer: CommandCompleter::positional(&[completers::filename]),
+         signature: Signature {
+@@ -3620,7 +3612,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "yank-diagnostic",
+         aliases: &[],
+-        doc: "Yank diagnostic(s) under primary cursor to register, or clipboard by default",
++        doc: "复制主光标处诊断到寄存器（默认剪贴板）",
+         fun: yank_diagnostic,
+         completer: CommandCompleter::all(completers::register),
+         signature: Signature {
+@@ -3631,7 +3623,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "read",
+         aliases: &["r"],
+-        doc: "Load a file into buffer",
++        doc: "将文件载入缓冲区",
+         fun: read,
+         completer: CommandCompleter::positional(&[completers::filename]),
+         signature: Signature {
+@@ -3642,7 +3634,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "echo",
+         aliases: &[],
+-        doc: "Prints the given arguments to the statusline.",
++        doc: "把参数打印到状态栏",
+         fun: echo,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3653,7 +3645,7 @@ fn noop(_cx: &mut compositor::Context, _args: Args, _event: PromptEvent) -> anyh
+     TypableCommand {
+         name: "noop",
+         aliases: &[],
+-        doc: "Does nothing.",
++        doc: "什么也不做",
+         fun: noop,
+         completer: CommandCompleter::none(),
+         signature: Signature {
+@@ -3692,7 +3684,7 @@ fn execute_command_line(
+ 
+     match typed::TYPABLE_COMMAND_MAP.get(command) {
+         Some(cmd) => execute_command(cx, cmd, rest, event),
+-        None if event == PromptEvent::Validate => Err(anyhow!("no such command: '{command}'")),
++        None if event == PromptEvent::Validate => Err(anyhow!("没有该命令：'{command}'")),
+         None => Ok(()),
+     }
+ }
+diff --git a/helix-term/src/keymap/default.rs b/helix-term/src/keymap/default.rs
+index 82baf336..bc248c73 100644
+--- a/helix-term/src/keymap/default.rs
++++ b/helix-term/src/keymap/default.rs
+@@ -5,7 +5,7 @@
+ use helix_core::hashmap;
+ 
+ pub fn default() -> HashMap<Mode, KeyTrie> {
+-    let normal = keymap!({ "Normal mode"
++    let normal = keymap!({ "普通模式"
+         "h" | "left" => move_char_left,
+         "j" | "down" => move_visual_line_down,
+         "k" | "up" => move_visual_line_up,
+@@ -36,7 +36,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+ 
+         "v" => select_mode,
+         "G" => goto_line,
+-        "g" => { "Goto"
++        "g" => { "跳转"
+             "g" => goto_file_start,
+             "|" => goto_column,
+             "e" => goto_last_line,
+@@ -100,7 +100,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+         "X" => extend_to_line_bounds,
+         "A-x" => shrink_to_line_bounds,
+ 
+-        "m" => { "Match"
++        "m" => { "匹配"
+             "m" => match_brackets,
+             "s" => surround_add,
+             "r" => surround_replace,
+@@ -108,7 +108,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+             "a" => select_textobject_around,
+             "i" => select_textobject_inner,
+         },
+-        "[" => { "Left bracket"
++        "[" => { "左括号"
+             "d" => goto_prev_diag,
+             "D" => goto_first_diag,
+             "g" => goto_prev_change,
+@@ -122,7 +122,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+             "p" => goto_prev_paragraph,
+             "space" => add_newline_above,
+         },
+-        "]" => { "Right bracket"
++        "]" => { "右括号"
+             "d" => goto_next_diag,
+             "D" => goto_last_diag,
+             "g" => goto_next_change,
+@@ -188,7 +188,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+         "C-u" => page_cursor_half_up,
+         "C-d" => page_cursor_half_down,
+ 
+-        "C-w" => { "Window"
++        "C-w" => { "窗口"
+             "C-w" | "w" => rotate_view,
+             "C-s" | "s" => hsplit,
+             "C-v" | "v" => vsplit,
+@@ -205,7 +205,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+             "K" => swap_view_up,
+             "H" => swap_view_left,
+             "J" => swap_view_down,
+-            "n" => { "New split scratch buffer"
++            "n" => { "新分屏暂存缓冲区"
+                 "C-s" | "s" => hsplit_new,
+                 "C-v" | "v" => vsplit_new,
+             },
+@@ -220,7 +220,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+         "C-o" => jump_backward,
+         "C-s" => save_selection,
+ 
+-        "space" => { "Space"
++        "space" => { "空格"
+             "f" => file_picker,
+             "F" => file_picker_in_current_directory,
+             "e" => file_explorer,
+@@ -234,7 +234,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+             "g" => changed_file_picker,
+             "a" => code_action,
+             "'" => last_picker,
+-            "G" => { "Debug (experimental)" sticky=true
++            "G" => { "调试（实验）" sticky=true
+                 "l" => dap_launch,
+                 "r" => dap_restart,
+                 "b" => dap_toggle_breakpoint,
+@@ -247,7 +247,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+                 "t" => dap_terminate,
+                 "C-c" => dap_edit_condition,
+                 "C-l" => dap_edit_log,
+-                "s" => { "Switch"
++                "s" => { "切换"
+                     "t" => dap_switch_thread,
+                     "f" => dap_switch_stack_frame,
+                     // sl, sb
+@@ -255,7 +255,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+                 "e" => dap_enable_exceptions,
+                 "E" => dap_disable_exceptions,
+             },
+-            "w" => { "Window"
++            "w" => { "窗口"
+                 "C-w" | "w" => rotate_view,
+                 "C-s" | "s" => hsplit,
+                 "C-v" | "v" => vsplit,
+@@ -272,7 +272,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+                 "J" => swap_view_down,
+                 "K" => swap_view_up,
+                 "L" => swap_view_right,
+-                "n" => { "New split scratch buffer"
++                "n" => { "新分屏暂存缓冲区"
+                     "C-s" | "s" => hsplit_new,
+                     "C-v" | "v" => vsplit_new,
+                 },
+@@ -291,7 +291,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+             "A-c" => toggle_line_comments,
+             "?" => command_palette,
+         },
+-        "z" => { "View"
++        "z" => { "视图"
+             "z" | "c" => align_view_center,
+             "t" => align_view_top,
+             "b" => align_view_bottom,
+@@ -308,7 +308,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+             "n" => search_next,
+             "N" => search_prev,
+         },
+-        "Z" => { "View" sticky=true
++        "Z" => { "视图" sticky=true
+             "z" | "c" => align_view_center,
+             "t" => align_view_top,
+             "b" => align_view_bottom,
+@@ -338,7 +338,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+         "C-x" => decrement,
+     });
+     let mut select = normal.clone();
+-    select.merge_nodes(keymap!({ "Select mode"
++    select.merge_nodes(keymap!({ "选择模式"
+         "h" | "left" => extend_char_left,
+         "j" | "down" => extend_visual_line_down,
+         "k" | "up" => extend_visual_line_up,
+@@ -367,7 +367,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+         "esc" => exit_select_mode,
+ 
+         "v" => normal_mode,
+-        "g" => { "Goto"
++        "g" => { "跳转"
+             "g" => extend_to_file_start,
+             "|" => extend_to_column,
+             "e" => extend_to_last_line,
+@@ -376,7 +376,7 @@ pub fn default() -> HashMap<Mode, KeyTrie> {
+             "w" => extend_to_word,
+         },
+     }));
+-    let insert = keymap!({ "Insert mode"
++    let insert = keymap!({ "插入模式"
+         "esc" => normal_mode,
+ 
+         "C-s" => commit_undo_checkpoint,
+diff --git a/helix-term/src/ui/completion.rs b/helix-term/src/ui/completion.rs
+index e17762bf..ab4b92c8 100644
+--- a/helix-term/src/ui/completion.rs
++++ b/helix-term/src/ui/completion.rs
+@@ -47,21 +47,21 @@ fn format(&self, dir_style: &Self::Data) -> menu::Row {
+ 
+         let kind = match self {
+             CompletionItem::Lsp(LspCompletionItem { item, .. }) => match item.kind {
+-                Some(lsp::CompletionItemKind::TEXT) => "text".into(),
+-                Some(lsp::CompletionItemKind::METHOD) => "method".into(),
+-                Some(lsp::CompletionItemKind::FUNCTION) => "function".into(),
+-                Some(lsp::CompletionItemKind::CONSTRUCTOR) => "constructor".into(),
+-                Some(lsp::CompletionItemKind::FIELD) => "field".into(),
+-                Some(lsp::CompletionItemKind::VARIABLE) => "variable".into(),
+-                Some(lsp::CompletionItemKind::CLASS) => "class".into(),
+-                Some(lsp::CompletionItemKind::INTERFACE) => "interface".into(),
+-                Some(lsp::CompletionItemKind::MODULE) => "module".into(),
+-                Some(lsp::CompletionItemKind::PROPERTY) => "property".into(),
+-                Some(lsp::CompletionItemKind::UNIT) => "unit".into(),
+-                Some(lsp::CompletionItemKind::VALUE) => "value".into(),
+-                Some(lsp::CompletionItemKind::ENUM) => "enum".into(),
+-                Some(lsp::CompletionItemKind::KEYWORD) => "keyword".into(),
+-                Some(lsp::CompletionItemKind::SNIPPET) => "snippet".into(),
++                Some(lsp::CompletionItemKind::TEXT) => "文本".into(),
++                Some(lsp::CompletionItemKind::METHOD) => "方法".into(),
++                Some(lsp::CompletionItemKind::FUNCTION) => "函数".into(),
++                Some(lsp::CompletionItemKind::CONSTRUCTOR) => "构造函数".into(),
++                Some(lsp::CompletionItemKind::FIELD) => "字段".into(),
++                Some(lsp::CompletionItemKind::VARIABLE) => "变量".into(),
++                Some(lsp::CompletionItemKind::CLASS) => "类".into(),
++                Some(lsp::CompletionItemKind::INTERFACE) => "接口".into(),
++                Some(lsp::CompletionItemKind::MODULE) => "模块".into(),
++                Some(lsp::CompletionItemKind::PROPERTY) => "属性".into(),
++                Some(lsp::CompletionItemKind::UNIT) => "单元".into(),
++                Some(lsp::CompletionItemKind::VALUE) => "值".into(),
++                Some(lsp::CompletionItemKind::ENUM) => "枚举".into(),
++                Some(lsp::CompletionItemKind::KEYWORD) => "关键字".into(),
++                Some(lsp::CompletionItemKind::SNIPPET) => "片段".into(),
+                 Some(lsp::CompletionItemKind::COLOR) => item
+                     .documentation
+                     .as_ref()
+@@ -77,21 +77,21 @@ fn format(&self, dir_style: &Self::Data) -> menu::Row {
+                         text.get(text.len().checked_sub(7)?..)
+                     })
+                     .and_then(Color::from_hex)
+-                    .map_or("color".into(), |color| {
++                    .map_or("颜色".into(), |color| {
+                         Spans::from(vec![
+-                            Span::raw("color "),
++                            Span::raw("颜色 "),
+                             Span::styled("■", Style::default().fg(color)),
+                         ])
+                     }),
+-                Some(lsp::CompletionItemKind::FILE) => "file".into(),
+-                Some(lsp::CompletionItemKind::REFERENCE) => "reference".into(),
+-                Some(lsp::CompletionItemKind::FOLDER) => "folder".into(),
+-                Some(lsp::CompletionItemKind::ENUM_MEMBER) => "enum_member".into(),
+-                Some(lsp::CompletionItemKind::CONSTANT) => "constant".into(),
+-                Some(lsp::CompletionItemKind::STRUCT) => "struct".into(),
+-                Some(lsp::CompletionItemKind::EVENT) => "event".into(),
+-                Some(lsp::CompletionItemKind::OPERATOR) => "operator".into(),
+-                Some(lsp::CompletionItemKind::TYPE_PARAMETER) => "type_param".into(),
++                Some(lsp::CompletionItemKind::FILE) => "文件".into(),
++                Some(lsp::CompletionItemKind::REFERENCE) => "引用".into(),
++                Some(lsp::CompletionItemKind::FOLDER) => "目录".into(),
++                Some(lsp::CompletionItemKind::ENUM_MEMBER) => "枚举成员".into(),
++                Some(lsp::CompletionItemKind::CONSTANT) => "常量".into(),
++                Some(lsp::CompletionItemKind::STRUCT) => "结构体".into(),
++                Some(lsp::CompletionItemKind::EVENT) => "事件".into(),
++                Some(lsp::CompletionItemKind::OPERATOR) => "运算符".into(),
++                Some(lsp::CompletionItemKind::TYPE_PARAMETER) => "类型参数".into(),
+                 Some(kind) => {
+                     log::error!("Received unknown completion item kind: {:?}", kind);
+                     "".into()
+@@ -105,7 +105,7 @@ fn format(&self, dir_style: &Self::Data) -> menu::Row {
+             label,
+             if deprecated {
+                 Style::default().add_modifier(Modifier::CROSSED_OUT)
+-            } else if kind.0[0].content == "folder" {
++            } else if kind.0[0].content == "目录" {
+                 *dir_style
+             } else {
+                 Style::default()
+@@ -147,7 +147,7 @@ macro_rules! language_server {
+                     {
+                         Some(ls) => ls,
+                         None => {
+-                            editor.set_error("completions are outdated");
++                            editor.set_error("补全已过期");
+                             // TODO close the completion menu somehow,
+                             // currently there is no trivial way to access the EditorView to close the completion menu
+                             return;
+diff --git a/helix-term/src/ui/picker.rs b/helix-term/src/ui/picker.rs
+index 3f3aaba2..93936a6a 100644
+--- a/helix-term/src/ui/picker.rs
++++ b/helix-term/src/ui/picker.rs
+@@ -632,7 +632,7 @@ fn get_preview<'picker, 'editor>(
+                             )
+                             .or(Err(std::io::Error::new(
+                                 std::io::ErrorKind::NotFound,
+-                                "Cannot open document",
++                                "无法打开文档",
+                             )))?;
+                             let loader = editor.syn_loader.load();
+                             if let Some(language_config) = doc.detect_language_config(&loader) {
+@@ -647,7 +647,7 @@ fn get_preview<'picker, 'editor>(
+                         } else {
+                             Err(std::io::Error::new(
+                                 std::io::ErrorKind::NotFound,
+-                                "Neither a dir, nor a file",
++                                "既不是目录也不是文件",
+                             ))
+                         }
+                     })
+diff --git a/helix-term/src/ui/statusline.rs b/helix-term/src/ui/statusline.rs
+index ea3d27bd..f376003d 100644
+--- a/helix-term/src/ui/statusline.rs
++++ b/helix-term/src/ui/statusline.rs
+@@ -339,9 +339,9 @@ fn render_selections<'a, F>(context: &mut RenderContext<'a>, write: F)
+     write(
+         context,
+         if count == 1 {
+-            " 1 sel ".into()
++            " 1 选区 ".into()
+         } else {
+-            format!(" {}/{count} sels ", selection.primary_index() + 1).into()
++            format!(" {}/{count} 选区 ", selection.primary_index() + 1).into()
+         },
+     );
+ }
+@@ -353,7 +353,7 @@ fn render_primary_selection_length<'a, F>(context: &mut RenderContext<'a>, write
+     let tot_sel = context.doc.selection(context.view.id).primary().len();
+     write(
+         context,
+-        format!(" {} char{} ", tot_sel, if tot_sel == 1 { "" } else { "s" }).into(),
++        format!(" {} 字符 ", tot_sel).into(),
+     );
+ }
+ 
+@@ -495,7 +495,7 @@ fn render_read_only_indicator<'a, F>(context: &mut RenderContext<'a>, write: F)
+     F: Fn(&mut RenderContext<'a>, Span<'a>) + Copy,
+ {
+     let title = if context.doc.readonly {
+-        " [readonly] "
++        " [只读] "
+     } else {
+         ""
+     };
+@@ -553,7 +553,7 @@ fn render_register<'a, F>(context: &mut RenderContext<'a>, write: F)
+     F: Fn(&mut RenderContext<'a>, Span<'a>) + Copy,
+ {
+     if let Some(reg) = context.editor.selected_register {
+-        write(context, format!(" reg={} ", reg).into())
++        write(context, format!(" 寄存器={} ", reg).into())
+     }
+ }
+ 
+@@ -566,9 +566,9 @@ fn render_file_indent_style<'a, F>(context: &mut RenderContext<'a>, write: F)
+     write(
+         context,
+         match style {
+-            IndentStyle::Tabs => " tabs ".into(),
++            IndentStyle::Tabs => " 制表符 ".into(),
+             IndentStyle::Spaces(indent) => {
+-                format!(" {} space{} ", indent, if indent == 1 { "" } else { "s" }).into()
++                format!(" {} 空格 ", indent).into()
+             }
+         },
+     );
+diff --git a/helix-view/src/editor.rs b/helix-view/src/editor.rs
+index 27dc4523..09535877 100644
+--- a/helix-view/src/editor.rs
++++ b/helix-view/src/editor.rs
+@@ -550,9 +550,9 @@ pub struct ModeConfig {
+ impl Default for ModeConfig {
+     fn default() -> Self {
+         Self {
+-            normal: String::from("NOR"),
+-            insert: String::from("INS"),
+-            select: String::from("SEL"),
++            normal: String::from("普通"),
++            insert: String::from("插入"),
++            select: String::from("选择"),
+         }
+     }
+ }
+-- 
+2.47.3
+

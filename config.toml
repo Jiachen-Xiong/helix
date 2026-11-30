@@ -1,0 +1,9 @@
+theme = "transparent-mocha"
+
+[editor]
+bufferline = "multiple"
+cursorline = true
+color-modes = true
+
+[editor.indent-guides]
+render = true

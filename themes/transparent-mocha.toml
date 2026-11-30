@@ -1,0 +1,4 @@
+# catppuccin_mocha 透明版：去掉整块底色，露出 kitty 的 0.7 透明度壁纸
+inherits = "catppuccin_mocha"
+
+"ui.background" = { fg = "text" }
